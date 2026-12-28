@@ -54,6 +54,16 @@ if (newSizes) {
   count();
 }
 
+// A field that needs fixing may be inside a closed section.
+document.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+// Save appears beside a price only once it is changed.
+document.querySelectorAll('.quick').forEach(f => {
+  f.classList.add('clean');
+  f.addEventListener('input', () => f.classList.remove('clean'));
+});
+// An opened form is ready to type in.
+document.querySelectorAll('details.reveal').forEach(d => d.addEventListener('toggle', () => { if (d.open && document.activeElement === d.querySelector('summary')) d.querySelector('input:not([type=hidden]), select')?.focus({ preventScroll: true }); }));
+
 const trade = document.querySelector('form[data-trade]');
 if (trade) startTrade(trade);
 
@@ -99,7 +109,7 @@ function startTrade(form) {
     const [tr, warning] = part.querySelectorAll('tr');
     const row = { product, tr, warning, qty: tr.querySelector('.qty'), price: tr.querySelector('.price'), sale: tr.querySelector('.sale'), fixed: tr.querySelector('.fixed'), profit: tr.querySelector('.profit'), codeIn: tr.querySelector('.code-in') };
     tr.querySelector('.name').textContent = product.name;
-    tr.querySelector('.code').textContent = (row.sale ? `Entry code ${product.next}` : product.code) + (product.origin ? `, ${product.origin.toLowerCase()}` : '');
+    tr.querySelector('.code').textContent = (row.sale ? product.next : product.code) + (product.origin ? `, ${product.origin.toLowerCase()}` : '');
     tr.querySelector('.stock').textContent = `${fmtQty(product.stock)} ${product.unit}`;
     row.codeIn.value = product.code;
     row.qty.value = qty ?? 1;
@@ -153,17 +163,21 @@ function startTrade(form) {
       r.warning.firstElementChild.textContent = warn;
     });
     $('no-lines').hidden = rows.length > 0;
+    $('lines').hidden = !rows.length;
     const total = subtotal - Number($('discount')?.value || 0);
-    if ($('subtotal')) $('subtotal').textContent = taka(subtotal);
+    if ($('subtotal')) {
+      $('subtotal').textContent = taka(subtotal);
+      $('before-discount').hidden = !Number($('discount').value);
+    }
     $('total').textContent = taka(total);
     if ($('cash')) {
       const cash = $('cash').value;
       const back = Number(cash) - total;
       const credit = cash !== '' && back < -0.004;
-      $('change').textContent = cash === '' ? '' : credit ? `${taka(-back)} goes on baki.${$('customer').value.trim() ? '' : ' Choose the customer below.'}` : `Give back ${taka(back)}`;
+      $('change').textContent = cash === '' ? '' : credit ? `${taka(-back)} stays due.${$('customer').value.trim() ? '' : ' Choose the customer below.'}` : `Give back ${taka(back)}`;
       $('change').classList.toggle('on-credit', credit);
       $('customer').required = credit;
-      $('customer-label').textContent = credit ? 'Customer (needed for baki)' : 'Customer (optional)';
+      $('customer-label').textContent = credit ? 'Customer (needed for a due)' : 'Customer (optional)';
     }
   }
 
@@ -171,7 +185,8 @@ function startTrade(form) {
   function matchCustomer() {
     const option = [...document.querySelectorAll('#customers option')].find(o => o.value === $('customer').value.trim());
     $('customer-id').value = option ? option.dataset.id : '';
-    $('phone-row').hidden = !!option;
+    // Only a new customer's phone is needed.
+    $('phone-row').hidden = !!option || !($('customer').value.trim() || $('phone').value);
     const owes = Number(option?.dataset.balance || 0);
     $('customer-due').hidden = !option;
     $('customer-due').textContent = !option ? '' : owes > 0 ? `Already owes ${taka(owes)}` : owes < 0 ? `Has ${taka(-owes)} in advance` : 'Has no due';

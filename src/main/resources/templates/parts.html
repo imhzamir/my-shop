@@ -22,12 +22,17 @@
   </details>
 </div>
 
-<div th:fragment="supplier(s)" class="row">
-  <label>Name <input name="name" required maxlength="120" th:value="${s?.name}" placeholder="Shop or company"></label>
-  <label>Contact person (optional) <input name="contactPerson" maxlength="120" th:value="${s?.contactPerson}"></label>
-  <label>Phone (optional) <input name="phone" maxlength="30" inputmode="tel" th:value="${s?.phone}"></label>
-  <label>Address (optional) <input name="address" maxlength="250" th:value="${s?.address}"></label>
-  <label>Note (optional) <input name="note" maxlength="250" th:value="${s?.note}" placeholder="What they sell, payment terms"></label>
+<div th:fragment="supplier(s)" class="form">
+  <div class="row">
+    <label>Name <input name="name" required maxlength="120" th:value="${s?.name}" placeholder="Shop or company"></label>
+    <label>Phone (optional) <input name="phone" maxlength="30" inputmode="tel" th:value="${s?.phone}"></label>
+  </div>
+  <details class="reveal" th:open="${s != null and (s.contactPerson != null and s.contactPerson != '' or s.address != null and s.address != '' or s.note != null and s.note != '')}"><summary class="link">More details: contact person, address, note</summary>
+    <div class="row">
+      <label>Contact person <input name="contactPerson" maxlength="120" th:value="${s?.contactPerson}"></label>
+      <label>Address <input name="address" maxlength="250" th:value="${s?.address}"></label>
+      <label>Note <input name="note" maxlength="250" th:value="${s?.note}" placeholder="What they sell, payment terms"></label>
+    </div></details>
 </div>
 
 <datalist th:fragment="catalog(cost)" id="catalog">

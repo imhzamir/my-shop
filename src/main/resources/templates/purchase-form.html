@@ -3,17 +3,18 @@
 <body>
 <main>
   <h1>New purchase</h1>
-  <p class="muted lead">Each entry gets its own unique code. Cost price is the buying price plus the fixed cost, and the sale price adds your profit to that. You can change all of them here for this purchase.</p>
+  <p class="muted lead">Sale price = buying price + fixed cost + your profit. You can change any of them here.</p>
   <datalist th:replace="~{parts :: catalog(true)}"></datalist>
   <form method="post" th:action="@{/purchases}" class="trade" data-trade="purchase">
     <section th:replace="~{parts :: lines('Buying price (৳)', true)}"></section>
     <aside class="card form">
       <dl class="totals"><div class="grand"><dt>To pay</dt><dd id="total">৳0.00</dd></div></dl>
-      <label>Supplier (optional) <input name="party" id="supplier" maxlength="120" list="suppliers" autocomplete="off" th:value="${form.party}" placeholder="Pick one or type a new name"><small>For goods you already had, write "Opening stock".</small></label>
+      <label>Supplier (optional) <input name="party" id="supplier" maxlength="120" list="suppliers" autocomplete="off" th:value="${form.party}" placeholder="Pick one or type a new name"><small>Goods you already had? Write "Opening stock".</small></label>
       <label id="supplier-phone" hidden>Phone of the new supplier (optional) <input name="phone" maxlength="30" inputmode="tel" th:value="${form.phone}"></label>
       <datalist id="suppliers"><option th:each="s : ${suppliers}" th:value="${s.name}"></option></datalist>
-      <label>Note (optional) <input name="note" maxlength="250" th:value="${form.note}" placeholder="Supplier's bill number"></label>
       <label>Date <input name="date" type="date" required th:max="${today}" th:value="${form.date ?: today}"></label>
+      <details class="reveal" th:open="${form.note != null and form.note != ''}"><summary class="link">Add a note</summary>
+        <label>Note <input name="note" maxlength="250" th:value="${form.note}" placeholder="Supplier's bill number"></label></details>
       <button class="btn primary big">Save purchase</button>
       <small>A product not in the list? <a th:href="@{/products/new}">Add it first</a>.</small>
     </aside>

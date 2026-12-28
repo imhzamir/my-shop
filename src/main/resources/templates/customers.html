@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Customers and dues', ~{::main})}">
 <body>
 <main>
-  <div class="head"><div><h1>Customers and dues</h1><p class="muted">Who owes the shop, how much and for how long</p></div></div>
+  <h1>Customers and dues</h1>
   <section class="kpis three">
     <div class="card tile"><span class="label">Total due</span><span class="value" th:text="${@bdt.money(total)}"></span></div>
     <div class="card tile"><span class="label">Customers who owe</span><span class="value" th:text="${owing}"></span></div>
@@ -13,8 +13,18 @@
     <label>Show <select name="due"><option value="false">All customers</option><option value="true" th:selected="${due}">Only those who owe</option></select></label>
     <button class="btn">Search</button>
   </form>
+  <details class="reveal" th:if="${admin}" th:open="${error != null}"><summary class="btn">Add customer</summary>
+  <form class="card form" method="post" th:action="@{/customers}">
+    <div class="row">
+      <label>Name <input name="name" required maxlength="120" th:value="${name}"></label>
+      <label>Phone (optional) <input name="phone" maxlength="30" inputmode="tel" th:value="${phone}"></label>
+      <label>Address (optional) <input name="address" maxlength="250" th:value="${address}"></label>
+    </div>
+    <div class="actions"><button class="btn primary">Add customer</button></div>
+  </form>
+  </details>
   <section class="card">
-    <p class="empty" th:if="${!any}">No customers yet. A customer is added when you put a sale on baki<span th:if="${admin}">, or with the form below</span>.</p>
+    <p class="empty" th:if="${!any}">No customers yet. A customer is added when a sale is not fully paid<span th:if="${admin}">, or with the button above</span>.</p>
     <p class="empty" th:if="${any and accounts.empty}">No customers found.</p>
     <div class="scroll" th:unless="${accounts.empty}"><table>
       <thead><tr><th>Customer</th><th>Phone</th><th>Owing since</th><th>Last payment</th><th class="n">Due</th></tr></thead>
@@ -24,15 +34,6 @@
         <td class="n"><strong th:if="${a.owing}" th:text="${@bdt.money(a.balance)}"></strong><span class="muted" th:if="${a.balance.signum() == 0}">No due</span><span class="muted" th:if="${a.balance.signum() < 0}" th:text="|${@bdt.money(a.balance.negate())} in advance|"></span></td></tr></tbody>
     </table></div>
   </section>
-  <form class="card form" th:if="${admin}" method="post" th:action="@{/customers}">
-    <h2>Add customer</h2>
-    <div class="row">
-      <label>Name <input name="name" required maxlength="120" th:value="${name}"></label>
-      <label>Phone (optional) <input name="phone" maxlength="30" inputmode="tel" th:value="${phone}"></label>
-      <label>Address (optional) <input name="address" maxlength="250" th:value="${address}"></label>
-    </div>
-    <div class="actions"><button class="btn primary">Add customer</button></div>
-  </form>
 </main>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Purchases', ~{::main})}">
 <body>
 <main>
-  <div class="head"><div><h1>Purchases</h1><p class="muted">Goods bought into stock, newest first</p></div><a class="btn primary" th:href="@{/purchases/new}">New purchase</a></div>
+  <div class="head"><h1>Purchases</h1><a class="btn primary" th:href="@{/purchases/new}">New purchase</a></div>
   <section class="card">
     <p class="empty" th:if="${purchases.empty}">No purchases yet.</p>
     <div class="scroll" th:unless="${purchases.empty}"><table>

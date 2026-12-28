@@ -16,9 +16,9 @@
         <tr th:if="${sale.discount.signum() > 0}"><td colspan="3">Discount</td><td class="n" th:text="${@bdt.money(sale.discount.negate())}"></td></tr>
         <tr><td colspan="3"><strong>Total</strong></td><td class="n"><strong th:text="${@bdt.money(sale.total)}"></strong></td></tr>
         <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3">Paid</td><td class="n" th:text="${@bdt.money(sale.paidAmount)}"></td></tr>
-        <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3"><strong>On baki</strong></td><td class="n"><strong th:text="${@bdt.money(sale.onCredit)}"></strong></td></tr></tfoot>
+        <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3"><strong>Due</strong></td><td class="n"><strong th:text="${@bdt.money(sale.onCredit)}"></strong></td></tr></tfoot>
     </table></div>
-    <p class="muted" th:if="${sale.customer != null and !sale.voided and balance.signum() > 0}" th:text="|Total baki of ${sale.customer.name} now: ${@bdt.money(balance)}|"></p>
+    <p class="muted" th:if="${sale.customer != null and !sale.voided and balance.signum() > 0}" th:text="|Total due of ${sale.customer.name} now: ${@bdt.money(balance)}|"></p>
     <p class="no-print" th:if="${sale.customer != null}"><a th:href="@{/customers/{id}(id=${sale.customer.id})}">Open customer account</a></p>
   </section>
   <section class="card no-print" th:if="${admin and !sale.voided}">

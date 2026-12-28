@@ -28,11 +28,12 @@
         <td th:text="${#temporals.format(b.date, 'd MMM yyyy')}"></td><td th:text="${b.note}"></td><td class="n" th:text="${@bdt.money(b.total)}"></td></tr></tbody>
     </table></div>
   </section>
+  <details class="reveal" th:open="${error != null}"><summary class="btn">Edit supplier</summary>
   <form class="card form" method="post" th:action="@{/suppliers/{id}(id=${s.id})}">
-    <h2>Edit supplier</h2>
     <div th:replace="~{parts :: supplier(${s})}"></div>
     <div class="actions"><button class="btn">Save supplier</button></div>
   </form>
+  </details>
 </main>
 </body>
 </html>

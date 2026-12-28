@@ -3,8 +3,8 @@
 <body>
 <main>
   <h1>Categories</h1>
+  <details class="reveal" th:open="${error != null}"><summary class="btn primary">Add category</summary>
   <form class="card form" method="post" th:action="@{/categories}">
-    <h2>Add category</h2>
     <div class="row">
       <label>Name <input name="name" required maxlength="80" th:value="${name}" placeholder="Rice and grains"></label>
       <label>Code <input name="code" required minlength="2" maxlength="5" pattern="[A-Za-z0-9]{2,5}" title="2 to 5 English letters or digits" th:value="${code}" placeholder="RICE"></label>
@@ -12,13 +12,15 @@
     <small>Products in this category get codes like RICE-00001. The code cannot be changed later.</small>
     <div class="actions"><button class="btn primary">Add category</button></div>
   </form>
+  </details>
   <section class="card">
     <p class="empty" th:if="${categories.empty}">No categories yet.</p>
     <div class="scroll" th:unless="${categories.empty}"><table>
       <thead><tr><th>Code</th><th>Name</th><th></th></tr></thead>
       <tbody><tr th:each="c : ${categories}"><td class="code" th:text="${c.code}"></td>
-        <td><form class="inline" method="post" th:action="@{/categories/{id}(id=${c.id})}"><input name="name" required maxlength="80" th:value="${c.name}" aria-label="Name"><button class="btn">Rename</button></form></td>
-        <td class="n"><a th:href="@{/products(category=${c.id})}">Products</a>
+        <td><span th:text="${c.name}"></span></td>
+        <td class="n rowactions"><a th:href="@{/products(category=${c.id})}">Products</a>
+          <details class="pop"><summary class="link">Rename</summary><form class="form" method="post" th:action="@{/categories/{id}(id=${c.id})}"><input name="name" required maxlength="80" th:value="${c.name}" aria-label="Name"><button class="btn primary">Save name</button></form></details>
           <form class="inline" method="post" th:action="@{/categories/{id}/delete(id=${c.id})}" data-confirm="Delete this category?"><button class="link danger">Delete</button></form></td></tr></tbody>
     </table></div>
   </section>

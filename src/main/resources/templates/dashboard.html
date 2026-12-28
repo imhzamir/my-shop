@@ -2,8 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Overview', ~{::main})}">
 <body>
 <main th:with="r=${result}, h=${decisions.health}">
-  <div class="head"><div><h1>Overview</h1><p class="muted">What needs attention, how stock is doing and what the shop is earning</p></div>
-    <span class="actions"><a class="btn" href=""><svg class="i"><use th:href="@{/icons.svg#refresh}"/></svg>Refresh</a><a class="btn primary" th:href="@{/sales/new}">New sale</a></span></div>
+  <h1>Overview</h1>
 
   <section class="kpis" aria-label="Today">
     <div class="card tile icon"><span class="chip"><svg class="i"><use th:href="@{/icons.svg#f-today}"/></svg></span><div><span class="label">Sales today</span>
@@ -18,22 +17,53 @@
 
   <div class="attention">
     <section class="card">
-      <h2>Action required</h2>
+      <h2>Needs attention</h2>
       <p class="empty" th:if="${stock.active == 0}">Start by <a th:href="@{/categories}">adding a category</a> and <a th:href="@{/products}">your products</a>.</p>
       <p class="empty" th:if="${stock.active > 0 and decisions.reorder.empty and decisions.slow.empty and decisions.lowMargin.empty and lateDues.empty}">Nothing needs your attention right now.</p>
       <ul class="todo">
         <li th:unless="${lateDues.empty}" th:with="l=${lateDues}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-khata}"/></svg></span>
           <div><b th:text="|${l.size()} ${l.size() == 1 ? 'customer has' : 'customers have'} owed you for ${shop.lateDueDays} days or more|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
-          <a th:href="@{/customers(due=true)}">Review<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
-        <li th:unless="${decisions.reorder.empty}" th:with="l=${decisions.reorder}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-cart}"/></svg></span>
+          <a th:href="@{/customers(due=true)}">See who<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
+        <li id="buy" th:unless="${decisions.reorder.empty}" th:with="l=${decisions.reorder}"><details><summary><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-cart}"/></svg></span>
           <div><b th:text="|${l.size()} ${l.size() == 1 ? 'product needs' : 'products need'} restocking|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
-          <a href="#buy">Review<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
-        <li th:unless="${decisions.slow.empty}" th:with="l=${decisions.slow}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-slow}"/></svg></span>
+          <span class="go"><svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></span></summary>
+          <div class="detail" th:with="list=${decisions.reorder}"><p class="muted">Suggested from the last <span th:text="${shop.restockDays}"></span> days of sales.</p>
+          <div class="scroll"><table>
+      <thead><tr><th>Product</th><th class="n">In stock</th><th>Lasts</th><th class="n">Suggested buy</th><th class="n">Estimated cost</th></tr></thead>
+      <tbody><tr th:each="x : ${list}">
+        <td><a th:href="@{/products/{c}(c=${x.code})}" th:text="${x.name}"></a></td>
+        <td class="n" th:text="|${@bdt.qty(x.stock)} ${x.unit}|"></td>
+        <td><span class="tag bad" th:if="${x.stock.signum() == 0}">● Out of stock</span>
+            <span class="tag warn" th:if="${x.stock.signum() > 0 and x.daysLeft != null}" th:text="|▲ ${x.daysLeft} ${x.daysLeft == 1 ? 'day' : 'days'}|"></span>
+            <span class="muted" th:if="${x.stock.signum() > 0 and x.daysLeft == null}">No recent sales</span></td>
+        <td class="n" th:text="|${@bdt.qty(x.suggested)} ${x.unit}|"></td>
+        <td class="n" th:text="${@bdt.money(x.estimatedCost)}"></td></tr></tbody>
+      <tfoot><tr><td colspan="4">Total</td><td class="n" th:text="${@bdt.money(decisions.reorderCost)}"></td></tr></tfoot>
+    </table></div>
+          <a class="btn primary" th:href="@{/purchases/new(code=${list.![code]},qty=${list.![suggested]})}">Buy all of these</a></div></details></li>
+        <li id="clear" th:unless="${decisions.slow.empty}" th:with="l=${decisions.slow}"><details><summary><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-slow}"/></svg></span>
           <div><b th:text="|${l.size()} ${l.size() == 1 ? 'product has' : 'products have'} not sold for ${shop.deadStockDays} days|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
-          <a href="#clear">Review<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
-        <li th:unless="${decisions.lowMargin.empty}" th:with="l=${decisions.lowMargin}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-price}"/></svg></span>
+          <span class="go"><svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></span></summary>
+          <div class="detail" th:with="list=${decisions.slow}"><p class="muted">A discount can free the money tied up in them.</p>
+          <div class="scroll"><table>
+        <thead><tr><th>Product</th><th>Last sale</th><th class="n">Money tied up</th></tr></thead>
+        <tbody><tr th:each="x : ${list}">
+          <td><a th:href="@{/products/{c}(c=${x.code})}" th:text="${x.name}"></a><br><span class="muted" th:text="|${@bdt.qty(x.stock)} ${x.unit} in stock|"></span></td>
+          <td th:text="${x.lastSale == null ? 'Never sold' : #temporals.format(x.lastSale, 'd MMM yyyy')}"></td>
+          <td class="n" th:text="${@bdt.money(x.value)}"></td></tr></tbody>
+        <tfoot><tr><td colspan="2">Total</td><td class="n" th:text="${@bdt.money(decisions.slowValue)}"></td></tr></tfoot>
+      </table></div></div></details></li>
+        <li id="price" th:unless="${decisions.lowMargin.empty}" th:with="l=${decisions.lowMargin}"><details><summary><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-price}"/></svg></span>
           <div><b th:text="|${l.size()} ${l.size() == 1 ? 'price leaves' : 'prices leave'} less than ${shop.lowMarginPercent}% margin|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
-          <a href="#price">Review<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
+          <span class="go"><svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></span></summary>
+          <div class="detail" th:with="list=${decisions.lowMargin}"><p class="muted">Margin is what the sale price leaves over your average cost.</p>
+          <div class="scroll"><table>
+        <thead><tr><th>Product</th><th class="n">Cost</th><th class="n">Price</th><th class="n">Margin</th></tr></thead>
+        <tbody><tr th:each="x : ${list}">
+          <td><a th:href="@{/products/{c}/edit(c=${x.code})}" th:text="${x.name}"></a></td>
+          <td class="n" th:text="${@bdt.money(x.cost)}"></td><td class="n" th:text="${@bdt.money(x.price)}"></td>
+          <td class="n"><span class="tag" th:classappend="${x.loss ? 'bad' : 'warn'}" th:text="|${x.loss ? '● Loss' : '▲'} ${x.margin}%|"></span></td></tr></tbody>
+      </table></div></div></details></li>
       </ul>
     </section>
     <section class="card">
@@ -62,7 +92,7 @@
 
   <div class="two" th:with="per=${period.days <= 31 ? 'day' : period.days <= 183 ? 'week' : 'month'}">
     <section class="card" th:each="c : ${ {'Sales', 'Net profit'} }" th:with="sales=${c == 'Sales'}, id=${sales ? 't-sales' : 't-profit'}">
-      <div class="head"><div><h2 th:text="|${c} per ${per}|"></h2><small th:text="|${@bdt.money(sales ? r.revenue : r.netProfit)} in all|"></small></div>
+      <div class="head"><div><h2 th:text="|${c} per ${per}|"></h2></div>
         <button type="button" class="link" aria-expanded="false" th:attr="data-toggle=${id},aria-controls=${id}">Show table</button></div>
       <div class="chart" th:attr="data-chart=${id}"></div>
       <div class="scroll tall" hidden th:id="${id}"><table>
@@ -74,10 +104,10 @@
 
   <div class="two">
     <section class="card">
-      <h2>Most profitable products</h2>
+      <div class="head"><h2>Most profitable products</h2><a th:href="@{/reports(period=${period.key == 'custom' ? null : period.key},from=${period.key == 'custom' ? period.from : null},to=${period.key == 'custom' ? period.to : null})}">See all</a></div>
       <p class="empty" th:if="${topProducts.empty}">No profitable sales in this period.</p>
       <ol class="bars" th:unless="${topProducts.empty}" th:with="max=${topProducts[0].profit}">
-        <li th:each="p : ${topProducts}">
+        <li th:each="p, i : ${topProducts}" th:if="${i.count <= 5}">
           <a th:href="@{/products/{c}(c=${p.code})}" th:text="${p.name}"></a>
           <span class="n" th:text="${@bdt.money(p.profit)}"></span>
           <span class="track"><span th:style="|width:${p.profit.doubleValue() / max.doubleValue() * 100}%|"></span></span>
@@ -86,10 +116,10 @@
       </ol>
     </section>
     <section class="card">
-      <h2>Profit by category</h2>
+      <div class="head"><h2>Profit by category</h2><a th:href="@{/reports(period=${period.key == 'custom' ? null : period.key},from=${period.key == 'custom' ? period.from : null},to=${period.key == 'custom' ? period.to : null})}">See all</a></div>
       <p class="empty" th:if="${byCategory.empty}">No sales in this period.</p>
       <ol class="bars" th:unless="${byCategory.empty}" th:with="max=${byCategory[0].profit.signum() > 0 ? byCategory[0].profit : 1}">
-        <li th:each="p : ${byCategory}">
+        <li th:each="p, i : ${byCategory}" th:if="${i.count <= 5}">
           <span th:text="${p.name}"></span>
           <span class="n" th:text="${@bdt.money(p.profit)}"></span>
           <span class="track"><span th:style="|width:${p.profit.signum() > 0 ? p.profit.doubleValue() / max.doubleValue() * 100 : 0}%|"></span></span>
@@ -99,55 +129,6 @@
     </section>
   </div>
 
-  <h2 class="section">What to do next</h2>
-  <p class="muted lead" th:text="|Based on today's stock and the last ${shop.restockDays} days of sales, whichever period is shown above.|"></p>
-
-  <section class="card" id="buy" th:with="list=${decisions.reorder}">
-    <div class="head"><h2>Buy soon <span class="count" th:text="${list.size()}"></span></h2>
-      <a class="btn primary" th:unless="${list.empty}" th:href="@{/purchases/new(code=${list.![code]},qty=${list.![suggested]})}">Start a purchase with all</a></div>
-    <p class="empty" th:if="${list.empty}">Nothing needs restocking.</p>
-    <div class="scroll" th:unless="${list.empty}"><table>
-      <thead><tr><th>Product</th><th class="n">In stock</th><th class="n">Sells per day</th><th>Lasts</th><th class="n">Suggested buy</th><th class="n">Estimated cost</th></tr></thead>
-      <tbody><tr th:each="x : ${list}">
-        <td><a th:href="@{/products/{c}(c=${x.code})}" th:text="${x.name}"></a> <span class="muted" th:text="${x.code}"></span></td>
-        <td class="n" th:text="|${@bdt.qty(x.stock)} ${x.unit}|"></td>
-        <td class="n" th:text="${@bdt.qty(x.perDay)}"></td>
-        <td><span class="tag bad" th:if="${x.stock.signum() == 0}">● Out of stock</span>
-            <span class="tag warn" th:if="${x.stock.signum() > 0 and x.daysLeft != null}" th:text="|▲ ${x.daysLeft} ${x.daysLeft == 1 ? 'day' : 'days'}|"></span>
-            <span class="muted" th:if="${x.stock.signum() > 0 and x.daysLeft == null}">No recent sales</span></td>
-        <td class="n" th:text="|${@bdt.qty(x.suggested)} ${x.unit}|"></td>
-        <td class="n" th:text="${@bdt.money(x.estimatedCost)}"></td></tr></tbody>
-      <tfoot><tr><td colspan="5">Total</td><td class="n" th:text="${@bdt.money(decisions.reorderCost)}"></td></tr></tfoot>
-    </table></div>
-  </section>
-
-  <div class="two">
-    <section class="card" id="clear" th:with="list=${decisions.slow}">
-      <h2>Clear out <span class="count" th:text="${list.size()}"></span></h2>
-      <p class="muted" th:text="|In stock with no sale for ${shop.deadStockDays} days. A discount frees the money tied up.|"></p>
-      <p class="empty" th:if="${list.empty}">No slow stock.</p>
-      <div class="scroll" th:unless="${list.empty}"><table>
-        <thead><tr><th>Product</th><th>Last sale</th><th class="n">Money tied up</th></tr></thead>
-        <tbody><tr th:each="x : ${list}">
-          <td><a th:href="@{/products/{c}(c=${x.code})}" th:text="${x.name}"></a><br><span class="muted" th:text="|${@bdt.qty(x.stock)} ${x.unit} in stock|"></span></td>
-          <td th:text="${x.lastSale == null ? 'Never sold' : #temporals.format(x.lastSale, 'd MMM yyyy')}"></td>
-          <td class="n" th:text="${@bdt.money(x.value)}"></td></tr></tbody>
-        <tfoot><tr><td colspan="2">Total</td><td class="n" th:text="${@bdt.money(decisions.slowValue)}"></td></tr></tfoot>
-      </table></div>
-    </section>
-    <section class="card" id="price" th:with="list=${decisions.lowMargin}">
-      <h2>Check the price <span class="count" th:text="${list.size()}"></span></h2>
-      <p class="muted" th:text="|Sale price leaves less than ${shop.lowMarginPercent}% margin over your average cost.|"></p>
-      <p class="empty" th:if="${list.empty}">All prices leave a healthy margin.</p>
-      <div class="scroll" th:unless="${list.empty}"><table>
-        <thead><tr><th>Product</th><th class="n">Cost</th><th class="n">Price</th><th class="n">Margin</th></tr></thead>
-        <tbody><tr th:each="x : ${list}">
-          <td><a th:href="@{/products/{c}/edit(c=${x.code})}" th:text="${x.name}"></a></td>
-          <td class="n" th:text="${@bdt.money(x.cost)}"></td><td class="n" th:text="${@bdt.money(x.price)}"></td>
-          <td class="n"><span class="tag" th:classappend="${x.loss ? 'bad' : 'warn'}" th:text="|${x.loss ? '● Loss' : '▲'} ${x.margin}%|"></span></td></tr></tbody>
-      </table></div>
-    </section>
-  </div>
   <script defer th:src="@{/charts.js}"></script>
 </main>
 <th:block th:if="${false}"><small th:fragment="names(all)" th:text="${#strings.listJoin(all.subList(0, all.size() > 3 ? 3 : all.size()), ', ') + (all.size() > 3 ? ' and ' + (all.size() - 3) + ' more' : '')}"></small></th:block>

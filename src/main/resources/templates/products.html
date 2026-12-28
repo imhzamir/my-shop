@@ -2,11 +2,14 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Products', ~{::main})}">
 <body>
 <main>
-  <div class="head"><div><h1>Products</h1><p class="muted">Everything you sell, with its code, stock and price</p></div><span class="actions"><a class="btn" th:if="${admin}" th:href="@{/categories}">Categories</a><a class="btn primary" th:if="${admin}" th:href="@{/products/new}">Add product</a></span></div>
+  <div class="head"><h1>Products</h1><span class="actions"><a class="btn primary" th:if="${admin}" th:href="@{/products/new}">Add product</a></span></div>
   <form class="filters" method="get" th:action="@{/products}">
     <label>Search <input type="search" name="q" th:value="${q}" placeholder="Name or code"></label>
     <label>Category <select name="category"><option value="">All</option>
       <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == category}"></option></select></label>
+    <button class="btn">Search</button>
+    <a class="btn" th:if="${admin and filtered and !products.empty and products.size() <= 60}" th:href="@{/purchases/new(code=${products.?[active].![code]})}" th:text="|Buy these ${products.size()}|"></a>
+    <details class="morefilters" th:open="${size != null and size != '' or color != null and color != '' or brand != null and brand != '' or origin != null}"><summary class="link">More filters</summary><div class="filters">
     <label th:unless="${sizes.empty}">Size <select name="size"><option value="">All</option>
       <option th:each="x : ${sizes}" th:value="${x}" th:text="${x}" th:selected="${x == size}"></option></select></label>
     <label th:unless="${colors.empty}">Colour <select name="color"><option value="">All</option>
@@ -15,20 +18,19 @@
       <option th:each="x : ${brands}" th:value="${x}" th:text="${x}" th:selected="${x == brand}"></option></select></label>
     <label>Local or foreign <select name="origin"><option value="">All</option>
       <option th:each="o : ${origins}" th:value="${o.name()}" th:text="${o.label}" th:selected="${o == origin}"></option></select></label>
-    <button class="btn">Search</button>
-    <a class="btn" th:if="${admin and filtered and !products.empty and products.size() <= 60}" th:href="@{/purchases/new(code=${products.?[active].![code]})}" th:text="|Buy these ${products.size()}|"></a>
+    </div></details>
   </form>
   <section class="card">
     <p class="empty" th:if="${admin and products.empty and categories.empty}">Start by <a th:href="@{/categories}">adding a category</a>. Each category gives its products their code.</p>
     <p class="empty" th:if="${products.empty and !(admin and categories.empty)}">No products found.</p>
     <div class="scroll" th:unless="${products.empty}"><table>
-      <thead><tr><th>Code</th><th>Product</th><th>Category</th><th>Origin</th><th class="n">In stock</th><th class="n" th:if="${admin}">Average cost</th><th class="n">Sale price</th><th class="n" th:if="${admin}">Stock value</th></tr></thead>
+      <thead><tr><th>Code</th><th>Product</th><th>Category</th><th class="n">In stock</th><th class="n" th:if="${admin}">Average cost</th><th class="n">Sale price</th></tr></thead>
       <tbody><tr th:each="p : ${products}">
         <td class="code" th:text="${p.code}"></td>
         <td><a th:href="@{/products/{c}(c=${p.code})}" th:text="${p.name}"></a> <span class="tag" th:unless="${p.active}">Inactive</span></td>
-        <td th:text="${p.category.name}"></td><td th:text="${p.origin?.label}"></td>
+        <td th:text="${p.category.name}"></td>
         <td class="n"><span class="tag" th:if="${p.low}" th:classappend="${p.stockQty.signum() == 0 ? 'bad' : 'warn'}" th:text="${p.stockQty.signum() == 0 ? '● Out' : '▲ Low'}"></span> <span th:text="|${@bdt.qty(p.stockQty)} ${p.unit}|"></span></td>
-        <td class="n" th:if="${admin}" th:text="${@bdt.money(p.avgCost)}"></td><td class="n" th:text="${p.salePrice.signum() == 0 ? 'Not set' : @bdt.money(p.salePrice)}"></td><td class="n" th:if="${admin}" th:text="${@bdt.money(p.stockValue)}"></td></tr></tbody>
+        <td class="n" th:if="${admin}" th:text="${@bdt.money(p.avgCost)}"></td><td class="n" th:text="${p.salePrice.signum() == 0 ? 'Not set' : @bdt.money(p.salePrice)}"></td></tr></tbody>
     </table></div>
   </section>
 </main>

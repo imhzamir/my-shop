@@ -3,9 +3,9 @@
 <body>
 <main>
   <h1>Users</h1>
-  <p class="muted lead">Admins can do everything. Staff can make sales, print bills and labels, and look up products and stock. Staff never see costs, profit, purchases, expenses or reports.</p>
+  <details class="reveal" th:open="${error != null}"><summary class="btn primary">Add user</summary>
   <form class="card form" method="post" th:action="@{/users}">
-    <h2>Add user</h2>
+    <p class="muted">Admins can do everything. Staff can sell, print bills and labels, and look up stock. They never see costs or profit.</p>
     <div class="row">
       <label>Full name <input name="fullName" required maxlength="80" th:value="${fullName}"></label>
       <label>User name <input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 English letters, digits, dots or dashes" autocomplete="off" autocapitalize="none" th:value="${username}"></label>
@@ -14,6 +14,7 @@
     </div>
     <div class="actions"><button class="btn primary">Add user</button></div>
   </form>
+  </details>
   <section class="card"><div class="scroll"><table>
     <thead><tr><th>User name</th><th>Full name</th><th>Type</th><th>Login</th></tr></thead>
     <tbody><tr th:each="u : ${users}"><td><a th:href="@{/users/{id}(id=${u.id})}" th:text="${u.username}"></a> <span class="muted" th:if="${u.username == me}">(you)</span></td>

@@ -9,15 +9,14 @@
     <label th:if="${product == null}">Category
       <select name="categoryId" required><option value="">Choose</option>
         <option th:each="c : ${categories}" th:value="${c.id}" th:text="|${c.name} (${c.code})|" th:selected="${c.id == categoryId}"></option></select>
-      <small>The product code is made from the category, such as RICE-00001. <a th:href="@{/categories}">Manage categories</a></small></label>
+      <small>Its code starts with the category. <a th:href="@{/categories}">Manage categories</a></small></label>
     <label>Item or design <input name="name" required maxlength="120" th:value="${input.name}" placeholder="Cotton panjabi"></label>
     </div>
     <div class="row">
-      <label th:if="${product == null}">Sizes (optional) <input name="size" id="new-sizes" maxlength="1000" th:value="${input.size}" placeholder="M, L, XL"><small>Put commas between them. Each size gets its own code and stock.</small></label>
-      <label th:if="${product == null}">Colours (optional) <input name="color" id="new-colors" maxlength="1000" th:value="${input.color}" placeholder="White, Navy"><small>Put commas between them.</small></label>
+      <label th:if="${product == null}">Sizes (optional) <input name="size" id="new-sizes" maxlength="1000" th:value="${input.size}" placeholder="M, L, XL"><small>Use commas. Each size gets its own code.</small></label>
+      <label th:if="${product == null}">Colours (optional) <input name="color" id="new-colors" maxlength="1000" th:value="${input.color}" placeholder="White, Navy"><small>Use commas.</small></label>
       <label th:unless="${product == null}">Size <input name="size" maxlength="20" list="sizes" th:value="${input.size}"></label>
       <label th:unless="${product == null}">Colour <input name="color" maxlength="30" list="colors" th:value="${input.color}"></label>
-      <label>Brand (optional) <input name="brand" maxlength="60" list="brands" th:value="${input.brand}"></label>
       <label>Local or foreign <select name="origin"><option value="">Not set</option>
         <option th:each="o : ${origins}" th:value="${o.name()}" th:text="${o.label}" th:selected="${o == input.origin}"></option></select></label>
     </div>
@@ -25,12 +24,16 @@
     <datalist id="colors"><option th:each="x : ${colors}" th:value="${x}"></option></datalist>
     <datalist id="brands"><option th:each="x : ${brands}" th:value="${x}"></option></datalist>
     <div class="row">
-      <label>Unit <input name="unit" required maxlength="20" list="units" th:value="${input.unit}"></label>
-      <label>Sale price (৳) <input name="salePrice" type="number" min="0" step="0.01" th:required="${product != null and product.salePrice.signum() > 0}" th:value="${input.salePrice == null or input.salePrice.signum() == 0 ? null : input.salePrice}"><small th:if="${product == null or product.salePrice.signum() == 0}">Leave empty: it is worked out from the cost when you buy.</small><small th:if="${product != null and product.salePrice.signum() > 0}">A new fixed cost or margin does not change this price. It applies from the next purchase.</small></label>
-      <label>Fixed cost per item (৳) <input name="fixedCost" type="number" min="0" step="0.01" th:value="${input.fixedCost}" th:placeholder="|${@bdt.qty(usualFixedCost)} (usual)|"><small>Added to the buying price: transport, packing and so on. Leave empty for your usual fixed cost.</small></label>
-      <label>Profit margin (%) <input name="profitPercent" type="number" min="0" max="1000" step="0.01" th:value="${input.profitPercent}" th:placeholder="|${@bdt.qty(usualProfit)} (usual)|"><small>Added to the cost price on each purchase. Leave empty for your usual profit.</small></label>
-      <label>Reorder level <input name="reorderLevel" type="number" min="0" step="0.001" th:value="${input.reorderLevel}"><small>The dashboard suggests buying when stock falls to this.</small></label>
+      <label>Fixed cost per item (৳) <input name="fixedCost" type="number" min="0" step="0.01" th:value="${input.fixedCost}" th:placeholder="|${@bdt.qty(usualFixedCost)} (usual)|"><small>Transport, packing and so on. Empty = usual.</small></label>
+      <label>Profit margin (%) <input name="profitPercent" type="number" min="0" max="1000" step="0.01" th:value="${input.profitPercent}" th:placeholder="|${@bdt.qty(usualProfit)} (usual)|"><small>Added to the cost price. Empty = usual.</small></label>
+      <label>Sale price (৳) <input name="salePrice" type="number" min="0" step="0.01" th:required="${product != null and product.salePrice.signum() > 0}" th:value="${input.salePrice == null or input.salePrice.signum() == 0 ? null : input.salePrice}"><small th:if="${product == null or product.salePrice.signum() == 0}">Leave empty to work it out from the cost.</small><small th:if="${product != null and product.salePrice.signum() > 0}">A new fixed cost or margin does not change this price. It applies from the next purchase.</small></label>
     </div>
+    <details class="reveal"><summary class="link">More details: brand, unit, reorder level</summary>
+      <div class="row">
+        <label>Brand (optional) <input name="brand" maxlength="60" list="brands" th:value="${input.brand}"></label>
+        <label>Unit <input name="unit" required maxlength="20" list="units" th:value="${input.unit}"></label>
+        <label>Reorder level <input name="reorderLevel" type="number" min="0" step="0.001" th:value="${input.reorderLevel}"><small>The overview reminds you to buy at this stock.</small></label>
+      </div></details>
     <datalist id="units"><option>pcs</option><option>kg</option><option>g</option><option>litre</option><option>packet</option><option>box</option><option>dozen</option><option>metre</option></datalist>
     <label class="check" th:unless="${product == null}"><input type="checkbox" name="active" value="true" th:checked="${input.active}"> Active (can be bought and sold)</label>
     <p id="new-count" class="muted" aria-live="polite" hidden></p>

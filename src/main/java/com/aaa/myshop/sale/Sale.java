@@ -68,7 +68,7 @@ public class Sale {
         voided = true;
     }
 
-    /** The part of this bill that went on credit (baki). */
+    /** The part of this bill that went on credit. */
     public BigDecimal getOnCredit() { return total.subtract(paidAmount); }
     public BigDecimal getPaidAmount() { return paidAmount; }
     public Customer getCustomer() { return customer; }

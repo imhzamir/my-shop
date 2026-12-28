@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Profit and loss', ~{::main})}">
 <body>
 <main th:with="r=${result}">
-  <div class="head"><div><h1>Profit and loss</h1><p class="muted">What the shop earned after costs, expenses and stock loss</p></div>
+  <div class="head"><h1>Profit and loss</h1>
     <div th:replace="~{parts :: periods('/reports', '')}"></div></div>
   <div class="two">
     <section class="card">
@@ -15,7 +15,7 @@
         <tr><td>Stock damaged, lost or found</td><td class="n" th:text="${@bdt.money(r.stockLoss.negate())}"></td></tr>
         <tr class="sum"><td th:text="${r.netProfit.signum() < 0 ? 'Net loss' : 'Net profit'}"></td><td class="n" th:text="${@bdt.money(r.netProfit)}"></td></tr>
       </tbody></table>
-      <p class="muted" th:text="|Sales on baki count on the day of the sale. In this period ${@bdt.money(dues.given)} went on baki and ${@bdt.money(dues.collected)} was collected from customers.|"></p>
+      <p class="muted" th:text="|Sales with a due count on the day of the sale. In this period ${@bdt.money(dues.given)} was left as due and ${@bdt.money(dues.collected)} was collected from customers.|"></p>
     </section>
     <section class="card">
       <h2 th:text="|By ${by.label.toLowerCase()}|"></h2>

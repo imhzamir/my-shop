@@ -23,28 +23,27 @@
     <svg class="i"><use th:href="@{/icons.svg#search}"/></svg>
     <input type="search" name="q" id="search" placeholder="Search products…" aria-label="Search products"><kbd>Ctrl K</kbd>
   </form>
+  <a class="btn primary sell" th:href="@{/sales/new}" th:attr="aria-current=${path == '/sales/new' ? 'page' : null}"><svg class="i"><use th:href="@{/icons.svg#sell}"/></svg>New sale</a>
   <nav aria-label="Main">
-    <h2>Home</h2>
     <th:block th:if="${admin}"><a th:replace="~{:: item('/', 'overview', 'Overview', ${path == '/'})}"></a></th:block>
-    <a th:replace="~{:: item('/sales/new', 'sell', 'New sale', ${path == '/sales/new'})}"></a>
-    <h2>Buy and sell</h2>
     <a th:replace="~{:: item('/sales', 'sales', 'Sales', ${path.startsWith('/sales') and path != '/sales/new'})}"></a>
-    <th:block th:if="${admin}"><a th:replace="~{:: item('/purchases', 'purchases', 'Purchases', ${path.startsWith('/purchases')})}"></a></th:block>
-    <th:block th:if="${admin}"><a th:replace="~{:: item('/suppliers', 'suppliers', 'Suppliers', ${path.startsWith('/suppliers')})}"></a></th:block>
     <a th:replace="~{:: item('/customers', 'khata', 'Customers and dues', ${path.startsWith('/customers')})}"></a>
-    <h2>Stock</h2>
     <a th:replace="~{:: item('/products', 'products', 'Products', ${path.startsWith('/products')})}"></a>
-    <th:block th:if="${admin}"><a th:replace="~{:: item('/batches', 'batches', 'Batches', ${path.startsWith('/batches')})}"></a></th:block>
-    <th:block th:if="${admin}"><a th:replace="~{:: item('/categories', 'categories', 'Categories', ${path.startsWith('/categories')})}"></a></th:block>
-    <th:block th:if="${admin}"><a th:replace="~{:: item('/adjustments', 'adjust', 'Adjustments', ${path.startsWith('/adjustments')})}"></a></th:block>
-    <a th:replace="~{:: item('/labels', 'labels', 'Labels', ${path.startsWith('/labels')})}"></a>
+    <th:block th:unless="${admin}"><a th:replace="~{:: item('/labels', 'labels', 'Labels', ${path.startsWith('/labels')})}"></a></th:block>
     <th:block th:if="${admin}">
-      <h2>Money</h2>
+      <a th:replace="~{:: item('/purchases', 'purchases', 'Purchases', ${path.startsWith('/purchases')})}"></a>
+      <a th:replace="~{:: item('/suppliers', 'suppliers', 'Suppliers', ${path.startsWith('/suppliers')})}"></a>
       <a th:replace="~{:: item('/expenses', 'expenses', 'Expenses', ${path.startsWith('/expenses')})}"></a>
       <a th:replace="~{:: item('/reports', 'reports', 'Profit and loss', ${path.startsWith('/reports')})}"></a>
-      <h2>Other</h2>
-      <a th:replace="~{:: item('/settings', 'f-price', 'Price settings', ${path.startsWith('/settings')})}"></a>
-      <a th:replace="~{:: item('/users', 'users', 'Users', ${path.startsWith('/users')})}"></a>
+      <details class="more" th:open="${path.startsWith('/labels') or path.startsWith('/batches') or path.startsWith('/categories') or path.startsWith('/adjustments') or path.startsWith('/settings') or path.startsWith('/users')}">
+        <summary><svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg>More</summary>
+        <a th:replace="~{:: item('/labels', 'labels', 'Labels', ${path.startsWith('/labels')})}"></a>
+        <a th:replace="~{:: item('/batches', 'batches', 'Batches', ${path.startsWith('/batches')})}"></a>
+        <a th:replace="~{:: item('/adjustments', 'adjust', 'Adjustments', ${path.startsWith('/adjustments')})}"></a>
+        <a th:replace="~{:: item('/categories', 'categories', 'Categories', ${path.startsWith('/categories')})}"></a>
+        <a th:replace="~{:: item('/settings', 'f-price', 'Price settings', ${path.startsWith('/settings')})}"></a>
+        <a th:replace="~{:: item('/users', 'users', 'Users', ${path.startsWith('/users')})}"></a>
+      </details>
     </th:block>
   </nav>
   <details class="usermenu">

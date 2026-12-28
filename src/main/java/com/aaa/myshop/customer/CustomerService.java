@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Customers and their dues (baki). A positive balance is money the customer owes the shop. */
+/** Customers and their dues. A positive balance is money the customer owes the shop. */
 @Service
 @Transactional
 public class CustomerService {
@@ -93,7 +93,7 @@ public class CustomerService {
         }
         if (onCredit) {
             if (name == null || name.isBlank()) {
-                throw new BusinessException("Choose or enter a customer, because part of this bill is on baki.");
+                throw new BusinessException("Choose or enter a customer, because part of this bill is still due.");
             }
             String clean = Check.phone(phone);
             Optional<Customer> known = clean == null ? Optional.empty() : customers.findByPhone(clean);

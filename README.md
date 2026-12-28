@@ -87,16 +87,16 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
   money again under Expenses.
 - Labels print the cost price in letters: 0 to 9 are `Q M X R A K N T H Y`, and P, B, D and Z are fillers to skip.
 
-## Customer dues (baki)
+## Customer dues
 
-- On **New sale**, enter the cash received. If it is less than the bill, the rest goes on baki and a customer is needed.
+- On **New sale**, enter the cash received. If it is less than the bill, the rest stays due and a customer is needed.
   Leave cash empty when the bill is paid in full.
 - **Customers and dues** lists who owes you and for how long. Open a customer to see their khata and receive a payment.
 - For dues from your paper khata, add the customer and use **Add old due**. It is not counted as a sale.
-- Staff can sell on baki and receive payments (always dated today). Only an admin can add old dues, edit customers
+- Staff can sell with a due and receive payments (always dated today). Only an admin can add old dues, edit customers
   or cancel a payment.
 - The overview reminds you about dues older than `shop.late-due-days` (30). Payments clear the oldest due first.
-- Profit counts a sale on the day it is made, even if it is on baki.
+- Profit counts a sale on the day it is made, even if part of it is still due.
 
 ## How profit is worked out
 

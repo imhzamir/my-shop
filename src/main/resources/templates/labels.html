@@ -3,7 +3,7 @@
 <body>
 <main>
   <h1>Print labels</h1>
-  <p class="muted lead">Each batch has its own label, so scanning it on the New sale page tells the app exactly which purchase the piece came from.</p>
+  <p class="muted lead">Choose how many labels to print for each batch.</p>
   <form method="post" th:action="@{/labels/print}" target="_blank" data-allow-resubmit>
     <div class="filters">
       <label>Paper <select name="size"><option value="sheet">A4 sheet, 4 across</option><option value="roll">Label printer, 50 × 30 mm</option></select></label>

@@ -3,8 +3,7 @@
 <body>
 <main>
   <h1>Stock adjustments</h1>
-  <p class="muted lead">For goods damaged, lost, expired, used at home, or a count that did not match. The value at cost goes into profit and loss.</p>
-  <p class="muted lead">New goods, or goods you already had? Use <a th:href="@{/purchases/new}">New purchase</a> instead, so their cost is counted. Here you can only put back what an adjustment took out.</p>
+  <p class="muted lead">Take out goods that are damaged, lost or used at home. For new goods, use <a th:href="@{/purchases/new}">New purchase</a>, so their cost is counted.</p>
   <datalist th:replace="~{parts :: catalog(true)}"></datalist>
   <form class="card form" method="post" th:action="@{/adjustments}">
     <div class="row">

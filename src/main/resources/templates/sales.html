@@ -2,13 +2,13 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Sales', ~{::main})}">
 <body>
 <main>
-  <div class="head"><div><h1>Sales</h1><p class="muted">Every bill, newest first</p></div><a class="btn primary" th:href="@{/sales/new}">New sale</a></div>
+  <div class="head"><h1>Sales</h1><a class="btn primary" th:href="@{/sales/new}">New sale</a></div>
   <section class="card">
     <p class="empty" th:if="${sales.empty}">No sales yet.</p>
     <div class="scroll" th:unless="${sales.empty}"><table>
-      <thead><tr><th>Bill</th><th>Date</th><th>Customer</th><th>Sold by</th><th class="n">Discount</th><th class="n">Total</th><th class="n" th:if="${admin}">Profit</th></tr></thead>
-      <tbody><tr th:each="s : ${sales}" th:classappend="${s.voided ? 'voided' : ''}"><td><a th:href="@{/sales/{id}(id=${s.id})}" th:text="${s.number}"></a> <span class="tag" th:if="${s.voided}">Cancelled</span> <span class="tag warn" th:if="${!s.voided and s.onCredit.signum() > 0}" th:text="|${@bdt.money(s.onCredit)} on baki|"></span></td>
-        <td th:text="${#temporals.format(s.saleDate, 'd MMM yyyy')}"></td><td th:text="${s.customerName ?: 'Walk-in'}"></td><td th:text="${s.soldBy}"></td><td class="n" th:text="${@bdt.money(s.discount)}"></td>
+      <thead><tr><th>Bill</th><th>Date</th><th>Customer</th><th class="n">Total</th><th class="n" th:if="${admin}">Profit</th></tr></thead>
+      <tbody><tr th:each="s : ${sales}" th:classappend="${s.voided ? 'voided' : ''}"><td><a th:href="@{/sales/{id}(id=${s.id})}" th:text="${s.number}"></a> <span class="tag" th:if="${s.voided}">Cancelled</span> <span class="tag warn" th:if="${!s.voided and s.onCredit.signum() > 0}" th:text="|${@bdt.money(s.onCredit)} due|"></span></td>
+        <td th:text="${#temporals.format(s.saleDate, 'd MMM yyyy')}"></td><td th:text="${s.customerName ?: 'Walk-in'}"></td>
         <td class="n" th:text="${@bdt.money(s.total)}"></td><td class="n" th:if="${admin}" th:text="${@bdt.money(s.profit)}"></td></tr></tbody>
     </table></div>
     <nav th:replace="~{parts :: pager(${sales})}"></nav>

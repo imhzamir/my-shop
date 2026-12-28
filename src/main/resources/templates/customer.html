@@ -6,14 +6,16 @@
     <span class="actions no-print"><button type="button" class="btn" data-print>Print khata</button><a class="btn primary" th:href="@{/sales/new(customer=${c.id})}">New sale</a></span></div>
   <div class="two">
     <section class="card tile balance"><span class="label" th:text="${balance.signum() < 0 ? 'Paid in advance' : 'Due now'}"></span><span class="value" th:text="${@bdt.money(balance.abs())}"></span>
-      <span class="muted" th:if="${balance.signum() < 0}">A cancelled bill was already paid. It is taken off the next baki.</span></section>
+      <span class="muted" th:if="${balance.signum() < 0}">A cancelled bill was already paid. It is taken off the next due.</span></section>
     <form class="card form no-print" th:if="${balance.signum() > 0}" method="post" th:action="@{/customers/{id}/payments(id=${c.id})}">
       <h2>Receive payment</h2>
       <div class="row">
         <label>Amount (৳) <input name="amount" type="number" min="0.01" step="0.01" th:max="${balance}" required></label>
-        <label th:if="${admin}">Date <input name="date" type="date" required th:max="${today}" th:value="${today}"></label>
-        <label>Note (optional) <input name="note" maxlength="250"></label>
       </div>
+      <details class="reveal"><summary class="link" th:text="${admin ? 'Change the date or add a note' : 'Add a note'}"></summary><div class="row">
+        <label th:if="${admin}">Date <input name="date" type="date" required th:max="${today}" th:value="${today}"></label>
+        <label>Note <input name="note" maxlength="250"></label>
+      </div></details>
       <div class="actions"><button class="btn primary">Save payment</button></div>
     </form>
   </div>
@@ -29,9 +31,9 @@
         <td class="n no-print" th:if="${admin}"><form class="inline" th:if="${l.kind != 'SALE'}" method="post" th:action="@{/customers/{id}/entries/{e}/cancel(id=${c.id},e=${l.ref})}" th:data-confirm="${l.kind == 'PAYMENT' ? 'Cancel this payment? The due goes back up.' : 'Cancel this old due?'}"><button class="link danger">Cancel</button></form></td></tr></tbody>
     </table></div>
   </section>
-  <div class="two no-print" th:if="${admin}">
+  <div class="no-print reveals" th:if="${admin}">
+  <details class="reveal" th:open="${false}"><summary class="btn">Add old due</summary>
     <form class="card form" method="post" th:action="@{/customers/{id}/old-dues(id=${c.id})}">
-      <h2>Add old due</h2>
       <p class="muted">For what they owed before you used this app. It is not counted as a sale.</p>
       <div class="row">
         <label>Amount (৳) <input name="amount" type="number" min="0.01" step="0.01" required></label>
@@ -40,8 +42,9 @@
       </div>
       <div class="actions"><button class="btn">Add old due</button></div>
     </form>
+  </details>
+  <details class="reveal" th:open="${false}"><summary class="btn">Edit customer</summary>
     <form class="card form" method="post" th:action="@{/customers/{id}(id=${c.id})}">
-      <h2>Edit customer</h2>
       <div class="row">
         <label>Name <input name="name" required maxlength="120" th:value="${c.name}"></label>
         <label>Phone <input name="phone" maxlength="30" inputmode="tel" th:value="${c.phone}"></label>
@@ -49,6 +52,7 @@
       </div>
       <div class="actions"><button class="btn">Save customer</button></div>
     </form>
+  </details>
   </div>
 </main>
 </body>

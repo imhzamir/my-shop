@@ -3,7 +3,7 @@ package com.aaa.myshop.customer;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
-/** Someone who may buy on credit (baki). What they owe is always worked out from the ledger, never stored. */
+/** Someone who may buy on credit. What they owe is always worked out from the ledger, never stored. */
 @Entity
 public class Customer {
     @Id
