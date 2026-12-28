@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Stock adjustments', ~{::main})}">
+<body>
+<main>
+  <h1>Stock adjustments</h1>
+  <p class="muted lead">For goods damaged, lost, expired, used at home, or a count that did not match. The value at cost goes into profit and loss.</p>
+  <p class="muted lead">New goods, or goods you already had? Use <a th:href="@{/purchases/new}">New purchase</a> instead, so their cost is counted. Here you can only put back what an adjustment took out.</p>
+  <datalist th:replace="~{parts :: catalog(true)}"></datalist>
+  <form class="card form" method="post" th:action="@{/adjustments}">
+    <div class="row">
+      <label>Product or batch code <input name="code" required list="catalog" autocomplete="off" th:value="${code}"><small>With a product code, goods come out of the oldest batch.</small></label>
+      <label>Change <select name="increase"><option value="false">Take out of stock</option><option value="true" th:selected="${increase == true}">Put back into stock</option></select></label>
+      <label>Quantity <input name="quantity" type="number" min="0.001" step="0.001" required th:value="${quantity}"></label>
+      <label>Reason <input name="reason" required maxlength="250" list="reasons" th:value="${reason}"></label>
+    </div>
+    <datalist id="reasons"><option>Damaged</option><option>Expired</option><option>Lost or stolen</option><option>Used at home</option><option>Count correction</option></datalist>
+    <div class="actions"><button class="btn primary">Save adjustment</button></div>
+  </form>
+  <section class="card">
+    <h2>Recent adjustments</h2>
+    <p class="empty" th:if="${adjustments.empty}">No adjustments yet.</p>
+    <div class="scroll" th:unless="${adjustments.empty}"><table>
+      <thead><tr><th>Date</th><th>Product</th><th>Reason</th><th class="n">Change</th><th class="n">Value at cost</th></tr></thead>
+      <tbody><tr th:each="m : ${adjustments}"><td th:text="${#temporals.format(m.movementDate, 'd MMM yyyy')}"></td><td><a th:href="@{/products/{c}(c=${m.product.code})}" th:text="${m.product.name}"></a> <span class="muted" th:if="${m.batches}" th:text="|batch ${m.batches}|"></span></td><td th:text="${m.note}"></td>
+        <td class="n" th:text="|${m.quantity.signum() > 0 ? '+' : ''}${@bdt.qty(m.quantity)} ${m.product.unit}|"></td><td class="n" th:text="${@bdt.money(m.amount)}"></td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+</body>
+</html>

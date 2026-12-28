@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><script th:src="@{/theme.js}"></script><link rel="stylesheet" th:href="@{/app.css}"></head>
+<body class="login"><div class="card form">
+  <h1 th:text="${status == 404 ? 'Page not found' : status == 403 ? 'You cannot do that' : status == 400 ? 'That request was not valid' : 'Something went wrong'}"></h1>
+  <p th:text="${status == 500 ? 'Nothing was saved. The details are in the application log.' : status == 403 ? 'This is only for admins, or your login has expired. Log in again and retry.' : 'Go back and try again.'}"></p>
+  <a class="btn primary" th:href="@{/}">Go to the start page</a>
+</div></body></html>

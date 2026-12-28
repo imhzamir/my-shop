@@ -1,0 +1,179 @@
+package com.aaa.myshop;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.aaa.myshop.common.BusinessException;
+import com.aaa.myshop.dashboard.*;
+import com.aaa.myshop.expense.*;
+import com.aaa.myshop.product.*;
+import com.aaa.myshop.product.CatalogService.ProductInput;
+import com.aaa.myshop.purchase.*;
+import com.aaa.myshop.sale.*;
+import com.aaa.myshop.stock.StockService;
+import com.aaa.myshop.stock.StockService.Line;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Runs on the real Liquibase schema, with real transactions so rollbacks are tested too. */
+@SpringBootTest
+@Import(TestDatabase.class)
+class TradingTest {
+    @Autowired CatalogService catalog;
+    @Autowired PurchaseService purchases;
+    @Autowired SaleService sales;
+    @Autowired SaleRepository saleRepository;
+    @Autowired StockService stock;
+    @Autowired ExpenseRepository expenses;
+    @Autowired AnalyticsService analytics;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired Clock clock;
+    LocalDate today;
+    Category rice;
+    String a;
+    String b;
+
+    @BeforeEach
+    void setUp() {
+        for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "supplier", "expense", "product", "category")) {
+            jdbc.update("delete from " + t);
+        }
+        today = LocalDate.now(clock);
+        rice = catalog.addCategory("Rice", "rice");
+        a = add("Miniket", "80", "5");
+        b = add("Lentil", "140", "0");
+    }
+
+    String add(String name, String price, String level) {
+        return catalog.addProduct(rice.getId(), new ProductInput(name, "kg", d(price), d(level), true)).getCode();
+    }
+
+    static BigDecimal d(String s) { return new BigDecimal(s); }
+    static Line line(String code, String qty, String price) { return new Line(code, d(qty), d(price)); }
+    void buy(LocalDate day, Line... lines) { purchases.create(day, null, null, List.of(lines)); }
+    Sale sell(LocalDate day, String discount, Line... lines) { return sales.createPaid(day, null, null, d(discount), "tester", List.of(lines)); }
+
+    @Test
+    void codesAreUniqueAndSequentialPerCategory() {
+        assertThat(a).isEqualTo("RICE-00001");
+        assertThat(b).isEqualTo("RICE-00002");
+        Category tea = catalog.addCategory("Tea", "TEA");
+        assertThat(catalog.addProduct(tea.getId(), new ProductInput("Tea", "pcs", d("1"), d("0"), true)).getCode())
+                .isEqualTo("TEA-00001");
+        assertThatThrownBy(() -> catalog.addCategory("Other", "TEA")).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void averageCostIsOfTheBatchesLeftAndPastProfitStaysFixed() {
+        buy(today, line(a, "10", "60"));
+        Sale first = sell(today, "0", line(a, "4", "80"));
+        buy(today, line(a, "6", "70"));
+        assertThat(catalog.product(a).getAvgCost()).isEqualByComparingTo("65");
+        assertThat(catalog.product(a).getStockQty()).isEqualByComparingTo("12");
+        assertThat(saleRepository.findById(first.getId()).orElseThrow().getProfit()).isEqualByComparingTo("80");
+    }
+
+    @Test
+    void sellingMoreThanStockSavesNothing() {
+        buy(today, line(a, "10", "60"), line(b, "1", "100"));
+        assertThatThrownBy(() -> sell(today, "0", line(a, "2", "80"), line(b, "2", "140")))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Not enough stock of Lentil");
+        assertThat(catalog.product(a).getStockQty()).isEqualByComparingTo("10");
+        assertThat(saleRepository.count()).isZero();
+    }
+
+    @Test
+    void discountIsSharedExactlyAcrossLines() {
+        String c = add("Atta", "33.33", "0");
+        buy(today, line(a, "5", "1"), line(b, "5", "1"), line(c, "5", "1"));
+        Sale s = sell(today, "10", line(a, "1", "33.33"), line(b, "1", "33.33"), line(c, "1", "33.33"));
+        assertThat(s.getTotal()).isEqualByComparingTo("89.99");
+        assertThat(s.getItems().stream().map(SaleItem::getNetAmount).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo("89.99");
+        assertThatThrownBy(() -> sell(today, "999", line(a, "1", "5"))).hasMessageContaining("discount");
+    }
+
+    @Test
+    void badInputIsRejected() {
+        buy(today, line(a, "10", "60"));
+        assertThatThrownBy(() -> sell(today, "0", line(a, "0", "80"))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> sell(today, "0", line(a, "-1", "80"))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> sell(today, "0", line(a, "1", "80"), line(a, "1", "80"))).hasMessageContaining("twice");
+        assertThatThrownBy(() -> sell(today, "0", line("NOPE", "1", "80"))).hasMessageContaining("NOPE");
+        assertThatThrownBy(() -> sell(today.plusDays(1), "0", line(a, "1", "80"))).hasMessageContaining("future");
+        assertThatThrownBy(() -> sell(today, "0")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> sales.createPaid(today, null, null, null, null, List.of(new Line(a, null, null))))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void cancelledSaleReturnsStockAndLeavesReports() {
+        buy(today, line(a, "10", "60"));
+        Sale s = sell(today, "0", line(a, "4", "80"));
+        sales.cancel(s.getId());
+        assertThat(catalog.product(a).getStockQty()).isEqualByComparingTo("10");
+        assertThat(catalog.product(a).getAvgCost()).isEqualByComparingTo("60");
+        Period p = Period.of("today", null, null, today);
+        assertThat(analytics.result(p).revenue()).isZero();
+        assertThat(analytics.byProduct(p)).isEmpty();
+        assertThatThrownBy(() -> sales.cancel(s.getId())).hasMessageContaining("already");
+    }
+
+    @Test
+    void purchaseCanBeCancelledOnlyBeforeItsGoodsMove() {
+        buy(today, line(a, "10", "60"));
+        Purchase second = purchases.create(today, null, null, List.of(line(a, "10", "90"), line(b, "1", "9")));
+        purchases.cancel(second.getId());
+        assertThat(catalog.product(a).getStockQty()).isEqualByComparingTo("10");
+        assertThat(catalog.product(a).getAvgCost()).isEqualByComparingTo("60");
+
+        Purchase third = purchases.create(today, null, null, List.of(line(a, "10", "90")));
+        sell(today, "0", line(a + "-03", "1", "100"));
+        assertThatThrownBy(() -> purchases.cancel(third.getId())).hasMessageContaining("has moved");
+        assertThat(catalog.product(a).getStockQty()).isEqualByComparingTo("19");
+    }
+
+    @Test
+    void netProfitCountsExpensesAndDamage() {
+        buy(today, line(a, "10", "60"));
+        sell(today, "20", line(a, "5", "80"));
+        stock.adjust(a, d("1"), false, "Damaged");
+        expenses.save(new Expense(today, "Rent", d("50"), null));
+        AnalyticsService.Result r = analytics.result(Period.of("today", null, null, today));
+        assertThat(r.revenue()).isEqualByComparingTo("380");
+        assertThat(r.getGrossProfit()).isEqualByComparingTo("80");
+        assertThat(r.stockLoss()).isEqualByComparingTo("60");
+        assertThat(r.getNetProfit()).isEqualByComparingTo("-30");
+        for (String key : Period.PRESETS.keySet()) {
+            List<AnalyticsService.Point> trend = analytics.trend(Period.of(key, null, null, today));
+            assertThat(trend.stream().map(AnalyticsService.Point::profit).reduce(BigDecimal.ZERO, BigDecimal::add))
+                    .as(key).isEqualByComparingTo("-30");
+        }
+    }
+
+    @Test
+    void dashboardSuggestsWhatToBuyClearAndReprice() {
+        String c = add("Old tin", "100", "0");
+        buy(today.minusDays(90), line(a, "33", "60"), line(b, "100", "135"), line(c, "3", "50"));
+        for (int i = 29; i >= 0; i--) {
+            sell(today.minusDays(i), "0", line(a, "1", "80"), line(b, "1", "140"));
+        }
+        AnalyticsService.Decisions x = analytics.decisions();
+        assertThat(x.reorder()).singleElement().satisfies(r -> {
+            assertThat(r.code()).isEqualTo(a);
+            assertThat(r.daysLeft()).isEqualTo(3);
+            assertThat(r.suggested()).isEqualByComparingTo("32"); // 30 days of sales + level 5 - 3 in stock
+        });
+        assertThat(x.slow()).singleElement().satisfies(s -> {
+            assertThat(s.code()).isEqualTo(c);
+            assertThat(s.value()).isEqualByComparingTo("150");
+        });
+        assertThat(x.lowMargin()).singleElement().satisfies(m -> assertThat(m.code()).isEqualTo(b));
+    }
+}

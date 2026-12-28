@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Users', ~{::main})}">
+<body>
+<main>
+  <h1>Users</h1>
+  <p class="muted lead">Admins can do everything. Staff can make sales, print bills and labels, and look up products and stock. Staff never see costs, profit, purchases, expenses or reports.</p>
+  <form class="card form" method="post" th:action="@{/users}">
+    <h2>Add user</h2>
+    <div class="row">
+      <label>Full name <input name="fullName" required maxlength="80" th:value="${fullName}"></label>
+      <label>User name <input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 English letters, digits, dots or dashes" autocomplete="off" autocapitalize="none" th:value="${username}"></label>
+      <label>Password <input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+      <label>Type <select name="role"><option th:each="r : ${roles}" th:value="${r.name()}" th:text="${r.label}" th:selected="${r.name() == (role == null ? 'STAFF' : role.name())}"></option></select></label>
+    </div>
+    <div class="actions"><button class="btn primary">Add user</button></div>
+  </form>
+  <section class="card"><div class="scroll"><table>
+    <thead><tr><th>User name</th><th>Full name</th><th>Type</th><th>Login</th></tr></thead>
+    <tbody><tr th:each="u : ${users}"><td><a th:href="@{/users/{id}(id=${u.id})}" th:text="${u.username}"></a> <span class="muted" th:if="${u.username == me}">(you)</span></td>
+      <td th:text="${u.fullName}"></td><td th:text="${u.role.label}"></td><td><span th:if="${u.active}">Active</span><span class="tag" th:unless="${u.active}">Switched off</span></td></tr></tbody>
+  </table></div></section>
+</main>
+</body>
+</html>

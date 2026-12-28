@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: my-shop
+  config:
+    import: "optional:file:.env[.properties][encoding=utf-8]"
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:myshop}
+    username: ${DB_USER:myshop}
+    password: ${DB_PASSWORD:12345}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Liquibase owns the schema; Hibernate only checks it
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  mvc:
+    format:
+      date: iso
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true   # keep CSS, icons and fonts in the browser, but check for a new version
+
+server:
+  port: ${SHOP_PORT:8090}
+  servlet:
+    session:
+      timeout: 12h
+
+shop:
+  name: ${SHOP_NAME:My Shop}
+  # The first start creates this admin; other users are added in the app
+  admin-user: ${SHOP_USER:admin}
+  admin-password: ${SHOP_PASSWORD:}   # empty = 12345
+  reset-password: ${SHOP_RESET_PASSWORD:false}
+  zone: Asia/Dhaka
+  restock-days: 30         # suggested orders cover this many days of sales
+  urgent-cover-days: 7     # warn when stock lasts fewer days than this
+  dead-stock-days: 60      # no sale for this long = slow stock
+  late-due-days: 30        # remind about customer dues older than this
+  low-margin-percent: 10   # warn when margin on the sale price is below this

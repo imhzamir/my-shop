@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|Log in · ${shopName}|">Log in</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}"><script th:src="@{/theme.js}"></script><link rel="stylesheet" th:href="@{/app.css}"></head>
+<body class="login">
+<form class="card form" method="post" th:action="@{/login}">
+  <h1 th:text="${shopName}"></h1>
+  <p class="notice bad" role="alert" th:if="${param.error}">Wrong user name or password.</p>
+  <p class="notice ok" th:if="${param.logout}">You are logged out.</p>
+  <p class="notice bad" th:if="${param.expired}">Your account was changed. Please log in again.</p>
+  <label>User name <input name="username" required autofocus autocomplete="username"></label>
+  <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+  <button class="btn primary big">Log in</button>
+</form>
+</body></html>

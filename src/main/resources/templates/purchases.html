@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Purchases', ~{::main})}">
+<body>
+<main>
+  <div class="head"><div><h1>Purchases</h1><p class="muted">Goods bought into stock, newest first</p></div><a class="btn primary" th:href="@{/purchases/new}">New purchase</a></div>
+  <section class="card">
+    <p class="empty" th:if="${purchases.empty}">No purchases yet.</p>
+    <div class="scroll" th:unless="${purchases.empty}"><table>
+      <thead><tr><th>Number</th><th>Date</th><th>Supplier</th><th>Note</th><th class="n">Total</th></tr></thead>
+      <tbody><tr th:each="p : ${purchases}" th:classappend="${p.voided ? 'voided' : ''}"><td><a th:href="@{/purchases/{id}(id=${p.id})}" th:text="${p.number}"></a> <span class="tag" th:if="${p.voided}">Cancelled</span></td>
+        <td th:text="${#temporals.format(p.purchaseDate, 'd MMM yyyy')}"></td><td><a th:if="${p.supplierId}" th:href="@{/suppliers/{id}(id=${p.supplierId})}" th:text="${p.supplier}"></a><span th:unless="${p.supplierId}" th:text="${p.supplier}"></span></td><td th:text="${p.note}"></td><td class="n" th:text="${@bdt.money(p.total)}"></td></tr></tbody>
+    </table></div>
+    <nav th:replace="~{parts :: pager(${purchases})}"></nav>
+  </section>
+</main>
+</body>
+</html>

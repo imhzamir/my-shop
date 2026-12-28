@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><title>Labels</title>
+  <link rel="stylesheet" th:href="@{/app.css}"><script defer th:src="@{/app.js}"></script>
+  <style th:if="${roll}">@page { size: 50mm 30mm; margin: 0 }</style>
+  <style th:unless="${roll}">@page { size: A4; margin: 8mm }</style>
+</head>
+<body class="labels-page">
+<p class="no-print toolbar"><button type="button" class="btn primary" data-print>Print</button> <span th:text="|${labels.size} labels. Print at 100% scale so the QR codes keep their size.|"></span></p>
+<div class="labels" th:classappend="${roll ? 'roll' : 'sheet'}">
+  <div class="label-tag" th:each="l : ${labels}">
+    <div class="code-img" th:utext="${l.svg}"></div>
+    <div class="info"><b th:text="${l.product.design}"></b><span class="details" th:unless="${l.product.details.isEmpty()}" th:text="${l.product.details}"></span><span class="price" th:text="${@bdt.money(l.price)}"></span><span class="lcode" th:text="${l.code}"></span><span class="lcode" th:unless="${l.secret.isEmpty()}" th:text="${l.secret}"></span></div>
+  </div>
+</div>
+</body>
+</html>

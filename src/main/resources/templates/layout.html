@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${title} · ${shopName}|">My Shop</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin th:href="@{/fonts/geist.woff2}">
+  <script th:src="@{/theme.js}"></script>
+  <link rel="stylesheet" th:href="@{/app.css}">
+  <script defer th:src="@{/app.js}"></script>
+</head>
+<body class="app">
+<header class="mobilebar no-print">
+  <button type="button" class="iconbtn" id="menu-open" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><svg class="i"><use th:href="@{/icons.svg#menu}"/></svg></button>
+  <strong th:text="${shopName}"></strong>
+  <button type="button" class="iconbtn theme" aria-label="Switch theme"><svg class="i moon"><use th:href="@{/icons.svg#moon}"/></svg><svg class="i sun"><use th:href="@{/icons.svg#sun}"/></svg></button>
+</header>
+<aside id="sidebar" class="sidebar no-print">
+  <div class="brandrow"><a class="brand" th:href="@{/}"><img th:src="@{/favicon.svg}" alt="" width="26" height="26"><span th:text="${shopName}">My Shop</span></a>
+    <button type="button" class="iconbtn theme" aria-label="Switch theme"><svg class="i moon"><use th:href="@{/icons.svg#moon}"/></svg><svg class="i sun"><use th:href="@{/icons.svg#sun}"/></svg></button></div>
+  <form class="search" role="search" th:action="@{/products}" method="get">
+    <svg class="i"><use th:href="@{/icons.svg#search}"/></svg>
+    <input type="search" name="q" id="search" placeholder="Search products…" aria-label="Search products"><kbd>Ctrl K</kbd>
+  </form>
+  <nav aria-label="Main">
+    <h2>Home</h2>
+    <th:block th:if="${admin}"><a th:replace="~{:: item('/', 'overview', 'Overview', ${path == '/'})}"></a></th:block>
+    <a th:replace="~{:: item('/sales/new', 'sell', 'New sale', ${path == '/sales/new'})}"></a>
+    <h2>Buy and sell</h2>
+    <a th:replace="~{:: item('/sales', 'sales', 'Sales', ${path.startsWith('/sales') and path != '/sales/new'})}"></a>
+    <th:block th:if="${admin}"><a th:replace="~{:: item('/purchases', 'purchases', 'Purchases', ${path.startsWith('/purchases')})}"></a></th:block>
+    <th:block th:if="${admin}"><a th:replace="~{:: item('/suppliers', 'suppliers', 'Suppliers', ${path.startsWith('/suppliers')})}"></a></th:block>
+    <a th:replace="~{:: item('/customers', 'khata', 'Customers and dues', ${path.startsWith('/customers')})}"></a>
+    <h2>Stock</h2>
+    <a th:replace="~{:: item('/products', 'products', 'Products', ${path.startsWith('/products')})}"></a>
+    <th:block th:if="${admin}"><a th:replace="~{:: item('/batches', 'batches', 'Batches', ${path.startsWith('/batches')})}"></a></th:block>
+    <th:block th:if="${admin}"><a th:replace="~{:: item('/categories', 'categories', 'Categories', ${path.startsWith('/categories')})}"></a></th:block>
+    <th:block th:if="${admin}"><a th:replace="~{:: item('/adjustments', 'adjust', 'Adjustments', ${path.startsWith('/adjustments')})}"></a></th:block>
+    <a th:replace="~{:: item('/labels', 'labels', 'Labels', ${path.startsWith('/labels')})}"></a>
+    <th:block th:if="${admin}">
+      <h2>Money</h2>
+      <a th:replace="~{:: item('/expenses', 'expenses', 'Expenses', ${path.startsWith('/expenses')})}"></a>
+      <a th:replace="~{:: item('/reports', 'reports', 'Profit and loss', ${path.startsWith('/reports')})}"></a>
+      <h2>Other</h2>
+      <a th:replace="~{:: item('/settings', 'f-price', 'Price settings', ${path.startsWith('/settings')})}"></a>
+      <a th:replace="~{:: item('/users', 'users', 'Users', ${path.startsWith('/users')})}"></a>
+    </th:block>
+  </nav>
+  <details class="usermenu">
+    <summary>
+      <span class="avatar" aria-hidden="true" th:text="${initials}"></span>
+      <span class="who"><b th:text="${fullName}"></b><small th:text="|${admin ? 'Admin' : 'Staff'} · ${me}|"></small></span>
+      <svg class="i"><use th:href="@{/icons.svg#unfold}"/></svg>
+    </summary>
+    <div class="menu">
+      <a th:href="@{/account}"><svg class="i"><use th:href="@{/icons.svg#person}"/></svg>Your account</a>
+      <form th:action="@{/logout}" method="post"><button><svg class="i"><use th:href="@{/icons.svg#logout}"/></svg>Log out</button></form>
+    </div>
+  </details>
+</aside>
+<div class="backdrop no-print" id="backdrop"></div>
+<div class="wrap">
+  <p class="notice ok" role="status" th:if="${message}" th:text="${message}"></p>
+  <p class="notice bad" role="alert" th:if="${error}" th:text="${error}"></p>
+  <main th:replace="${content}"></main>
+</div>
+<th:block th:if="${false}">
+  <a th:fragment="item(url, icon, label, on)" th:href="@{${url}}" th:attr="aria-current=${on ? 'page' : null}"><svg class="i"><use th:href="@{/icons.svg} + '#' + ${icon}"/></svg><span th:text="${label}"></span></a>
+</th:block>
+</body>
+</html>

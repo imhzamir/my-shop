@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Suppliers', ~{::main})}">
+<body>
+<main>
+  <div class="head"><div><h1>Suppliers</h1><p class="muted">Wholesalers and suppliers you buy from</p></div><a class="btn primary" th:href="@{/purchases/new}">New purchase</a></div>
+  <section class="kpis three">
+    <div class="card tile"><span class="label">Suppliers</span><span class="value" th:text="${count}"></span></div>
+    <div class="card tile"><span class="label">Bought in all</span><span class="value" th:text="${@bdt.money(bought)}"></span></div>
+    <div class="card tile"><span class="label">Their goods in stock</span><span class="value" th:text="${@bdt.money(inStock)}"></span><span class="muted">at cost</span></div>
+  </section>
+  <form class="filters" method="get" th:action="@{/suppliers}">
+    <label>Search <input type="search" name="q" th:value="${q}" placeholder="Name, person or phone"></label>
+    <button class="btn">Search</button>
+  </form>
+  <section class="card">
+    <p class="empty" th:if="${count == 0}">No suppliers yet. Add one below, or type a new name when you record a purchase.</p>
+    <p class="empty" th:if="${count > 0 and suppliers.empty}">No suppliers found.</p>
+    <div class="scroll" th:unless="${suppliers.empty}"><table>
+      <thead><tr><th>Supplier</th><th>Contact person</th><th>Phone</th><th>Last purchase</th><th class="n">Purchases</th><th class="n">Bought</th><th class="n">In stock at cost</th><th class="n">Profit so far</th></tr></thead>
+      <tbody><tr th:each="s : ${suppliers}"><td><a th:href="@{/suppliers/{id}(id=${s.id})}" th:text="${s.name}"></a></td><td th:text="${s.contactPerson}"></td><td th:text="${s.phone}"></td>
+        <td th:text="${s.lastPurchase == null ? '' : #temporals.format(s.lastPurchase, 'd MMM yyyy')}"></td><td class="n" th:text="${s.purchases}"></td><td class="n" th:text="${@bdt.money(s.bought)}"></td>
+        <td class="n" th:text="${@bdt.money(s.inStock)}"></td><td class="n" th:text="${@bdt.money(s.profit)}"></td></tr></tbody>
+    </table></div>
+  </section>
+  <form class="card form" method="post" th:action="@{/suppliers}">
+    <h2>Add supplier</h2>
+    <div th:replace="~{parts :: supplier(${input})}"></div>
+    <div class="actions"><button class="btn primary">Add supplier</button></div>
+  </form>
+</main>
+</body>
+</html>

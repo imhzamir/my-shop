@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${sale.number}, ~{::main})}">
+<body>
+<main>
+  <div class="head no-print"><h1 th:text="|Bill ${sale.number}|"></h1><span class="actions"><button type="button" class="btn" data-print>Print bill</button><a class="btn primary" th:href="@{/sales/new}">Next sale</a></span></div>
+  <section class="card receipt">
+    <h2 th:text="${shopName}"></h2>
+    <p class="muted"><span th:text="|${sale.number}, ${#temporals.format(sale.saleDate, 'd MMM yyyy')}|"></span><span th:if="${sale.soldBy}" th:text="|, sold by ${sale.soldBy}|"></span> <span class="tag bad" th:if="${sale.voided}">Cancelled</span></p>
+    <p th:if="${sale.customerName != null or sale.customerPhone != null}" th:text="|${sale.customerName ?: ''} ${sale.customerPhone ?: ''}|"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Product</th><th class="n">Quantity</th><th class="n">Price</th><th class="n">Amount</th></tr></thead>
+      <tbody><tr th:each="i : ${sale.items}"><td><span th:text="${i.product.name}"></span><br><span class="muted" th:text="|${i.product.code}${i.batches.isEmpty() ? '' : ', batch ' + i.batches}|"></span></td>
+        <td class="n" th:text="|${@bdt.qty(i.quantity)} ${i.product.unit}|"></td><td class="n" th:text="${@bdt.money(i.unitPrice)}"></td><td class="n" th:text="${@bdt.money(i.amount)}"></td></tr></tbody>
+      <tfoot>
+        <tr th:if="${sale.discount.signum() > 0}"><td colspan="3">Subtotal</td><td class="n" th:text="${@bdt.money(sale.subtotal)}"></td></tr>
+        <tr th:if="${sale.discount.signum() > 0}"><td colspan="3">Discount</td><td class="n" th:text="${@bdt.money(sale.discount.negate())}"></td></tr>
+        <tr><td colspan="3"><strong>Total</strong></td><td class="n"><strong th:text="${@bdt.money(sale.total)}"></strong></td></tr>
+        <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3">Paid</td><td class="n" th:text="${@bdt.money(sale.paidAmount)}"></td></tr>
+        <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3"><strong>On baki</strong></td><td class="n"><strong th:text="${@bdt.money(sale.onCredit)}"></strong></td></tr></tfoot>
+    </table></div>
+    <p class="muted" th:if="${sale.customer != null and !sale.voided and balance.signum() > 0}" th:text="|Total baki of ${sale.customer.name} now: ${@bdt.money(balance)}|"></p>
+    <p class="no-print" th:if="${sale.customer != null}"><a th:href="@{/customers/{id}(id=${sale.customer.id})}">Open customer account</a></p>
+  </section>
+  <section class="card no-print" th:if="${admin and !sale.voided}">
+    <p>Your profit on this bill: <strong th:text="${@bdt.money(sale.profit)}"></strong> <span class="muted">(not printed)</span></p>
+    <form method="post" th:action="@{/sales/{id}/cancel(id=${sale.id})}" data-confirm="Cancel this sale and return its goods to stock?"><button class="link danger">Cancel this sale</button></form>
+  </section>
+</main>
+</body>
+</html>

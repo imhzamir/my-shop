@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav th:fragment="pager(page)" class="pager" aria-label="Pages" th:if="${page.totalPages > 1}">
+  <a class="btn" th:if="${page.hasPrevious()}" th:href="@{''(page=${page.number - 1})}">Newer</a>
+  <span th:text="|Page ${page.number + 1} of ${page.totalPages}|"></span>
+  <a class="btn" th:if="${page.hasNext()}" th:href="@{''(page=${page.number + 1})}">Older</a>
+</nav>
+
+<div th:fragment="periods(action, anchor)" class="periods">
+  <div class="seg" role="group" aria-label="Period">
+    <a th:each="e : ${presets}" th:href="@{${action}(period=${e.key})} + ${anchor}" th:text="${e.value}"
+       th:attr="aria-current=${e.key == period.key ? 'true' : null}"></a>
+  </div>
+  <details class="pop">
+    <summary class="btn" th:classappend="${period.key == 'custom' ? 'on' : ''}" th:text="${period.key == 'custom' ? #temporals.format(period.from, 'd MMM yyyy') + ' – ' + #temporals.format(period.to, 'd MMM yyyy') : 'Custom'}"></summary>
+    <form method="get" class="form" th:action="@{${action}} + ${anchor}">
+      <label>From <input type="date" name="from" required th:value="${period.from}" th:max="${today}"></label>
+      <label>To <input type="date" name="to" required th:value="${period.to}" th:max="${today}"></label>
+      <button class="btn primary">Show</button>
+    </form>
+  </details>
+</div>
+
+<div th:fragment="supplier(s)" class="row">
+  <label>Name <input name="name" required maxlength="120" th:value="${s?.name}" placeholder="Shop or company"></label>
+  <label>Contact person (optional) <input name="contactPerson" maxlength="120" th:value="${s?.contactPerson}"></label>
+  <label>Phone (optional) <input name="phone" maxlength="30" inputmode="tel" th:value="${s?.phone}"></label>
+  <label>Address (optional) <input name="address" maxlength="250" th:value="${s?.address}"></label>
+  <label>Note (optional) <input name="note" maxlength="250" th:value="${s?.note}" placeholder="What they sell, payment terms"></label>
+</div>
+
+<datalist th:fragment="catalog(cost)" id="catalog">
+  <option th:each="p : ${products}" th:value="${p.code}" th:label="${p.name}" th:data-name="${p.name}" th:data-unit="${p.unit}"
+          th:data-stock="${p.stockQty}" th:data-origin="${p.origin?.label}" th:data-sale="${cost ? p.salePrice : null}" th:data-fixed="${cost ? (p.fixedCost ?: usualFixedCost) : null}" th:data-profit="${cost ? (p.profitPercent ?: usualProfit) : null}" th:data-next="${cost ? p.nextBatchCode : null}" th:data-cost="${admin ? p.avgCost : null}"
+          th:data-price="${cost ? (latestPrices == null ? '' : latestPrices[p.id]) : p.salePrice}"></option>
+</datalist>
+
+<!-- Batches that can be sold, oldest first, so a scanned label finds its own batch and price. -->
+<ul th:fragment="batches" hidden id="batches"><li th:each="b : ${batches}" th:data-code="${b.code}" th:data-product="${b.product.code}" th:data-stock="${b.stockQty}" th:data-price="${b.price}" th:data-cost="${admin ? b.unitCost : null}"></li></ul>
+
+<section th:fragment="lines(priceLabel, buying)" class="card">
+  <div class="scan">
+    <label for="scan">Scan QR code, or type a code or name</label>
+    <div class="row">
+      <input id="scan" list="catalog" autocomplete="off" autofocus placeholder="RICE-00001">
+      <button type="button" class="btn" id="add">Add</button>
+    </div>
+    <p id="scan-error" class="field-error" role="alert"></p>
+  </div>
+  <div class="scroll">
+    <table id="lines">
+      <thead><tr><th>Product</th><th class="n">In stock</th><th class="n">Quantity</th><th class="n" th:text="${priceLabel}"></th><th class="n" th:if="${buying}">Fixed cost (৳)</th><th class="n" th:if="${buying}">Profit (%)</th><th class="n" th:if="${buying}">Sale price (৳)</th><th class="n">Amount</th><th><span class="sr">Remove</span></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="empty" id="no-lines">Nothing added yet. Scan a label or pick a product above.</p>
+  <ul hidden id="initial"><li th:each="l : ${form.lines}" th:if="${l != null and l.code != null}" th:data-code="${l.code}" th:data-qty="${l.quantity}" th:data-price="${l.price}" th:data-sale="${l.salePrice}" th:data-fixed="${l.fixedCost}" th:data-profit="${l.profitPercent}"></li></ul>
+  <template id="line">
+    <tr>
+      <td><strong class="name"></strong><br><span class="muted code"></span><span class="muted cost-note" th:if="${buying}"></span><input type="hidden" class="code-in"></td>
+      <td class="n stock"></td>
+      <td class="n"><input class="qty" type="number" min="0.001" step="0.001" required aria-label="Quantity"></td>
+      <td class="n"><input class="price" type="number" min="0" step="0.01" required aria-label="Price"></td>
+      <td class="n fixed-cell" th:if="${buying}"><input class="fixed" type="number" min="0" step="0.01" aria-label="Fixed cost per item"></td>
+      <td class="n profit-cell" th:if="${buying}"><input class="profit" type="number" step="any" aria-label="Profit percent"></td>
+      <td class="n sale-cell" th:if="${buying}"><input class="sale" type="number" min="0" step="0.01" aria-label="Sale price of this batch"></td>
+      <td class="n amount"></td>
+      <td><button type="button" class="link remove" aria-label="Remove"><svg class="i"><use th:href="@{/icons.svg#close}"/></svg></button></td>
+    </tr>
+    <tr class="warn-row" hidden><td th:colspan="${buying ? 9 : 6}"></td></tr>
+  </template>
+</section>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${purchase.number}, ~{::main})}">
+<body>
+<main>
+  <div class="head"><h1 th:text="|Purchase ${purchase.number}|"></h1><a class="btn primary" th:unless="${purchase.voided}" th:href="@{/labels(purchase=${purchase.id})}">Print labels for these goods</a></div>
+  <section class="card">
+    <p><span th:text="${#temporals.format(purchase.purchaseDate, 'd MMM yyyy')}"></span><th:block th:if="${purchase.supplier}">, <a th:if="${purchase.supplierId}" th:href="@{/suppliers/{id}(id=${purchase.supplierId})}" th:text="${purchase.supplier}"></a><span th:unless="${purchase.supplierId}" th:text="${purchase.supplier}"></span></th:block> <span class="tag bad" th:if="${purchase.voided}">Cancelled</span></p>
+    <p class="muted" th:if="${purchase.note}" th:text="${purchase.note}"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Product</th><th>Entry code</th><th class="n">Quantity</th><th class="n">Buying price</th><th class="n">Fixed cost</th><th class="n">Cost price</th><th class="n">Sale price</th><th class="n">Amount</th></tr></thead>
+      <tbody><tr th:each="i : ${purchase.items}"><td><a th:href="@{/products/{c}(c=${i.product.code})}" th:text="${i.product.name}"></a><br><span class="muted" th:text="${i.product.code}"></span></td><td class="code" th:text="${i.batch?.code}"></td>
+        <td class="n" th:text="|${@bdt.qty(i.quantity)} ${i.product.unit}|"></td><td class="n" th:text="${@bdt.money(i.unitCost)}"></td><td class="n" th:text="${i.batch == null ? '' : @bdt.money(i.batch.fixedCost)}"></td><td class="n" th:text="${i.batch == null ? '' : @bdt.money(i.batch.unitCost)}"></td><td class="n" th:text="${@bdt.money(i.batch == null ? i.product.salePrice : i.batch.price)}"></td><td class="n" th:text="${@bdt.money(i.amount)}"></td></tr></tbody>
+      <tfoot><tr><td colspan="7"><strong>Paid to the supplier</strong></td><td class="n"><strong th:text="${@bdt.money(purchase.total)}"></strong></td></tr></tfoot>
+    </table></div>
+    <form th:unless="${purchase.voided}" method="post" th:action="@{/purchases/{id}/cancel(id=${purchase.id})}" data-confirm="Cancel this purchase and take its goods out of stock?"><button class="link danger">Cancel this purchase</button></form>
+  </section>
+</main>
+</body>
+</html>

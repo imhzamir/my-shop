@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${supplier.name}, ~{::main})}">
+<body>
+<main th:with="s=${supplier}">
+  <div class="head"><div><h1 th:text="${s.name}"></h1><p class="muted" th:text="|${s.contactPerson == null ? '' : s.contactPerson + ', '}${s.phone ?: 'No phone number'}${s.address == null ? '' : ', ' + s.address}|"></p><p class="muted" th:if="${s.note}" th:text="${s.note}"></p></div>
+    <a class="btn primary" th:href="@{/purchases/new(supplier=${s.id})}">New purchase</a></div>
+  <section class="kpis">
+    <div class="card tile"><span class="label">Bought in all</span><span class="value" th:text="${@bdt.money(summary.bought)}"></span></div>
+    <div class="card tile"><span class="label">Purchases</span><span class="value" th:text="${summary.purchases}"></span></div>
+    <div class="card tile"><span class="label">Goods still in stock</span><span class="value" th:text="${@bdt.money(summary.inStock)}"></span><span class="muted">at cost</span></div>
+    <div class="card tile"><span class="label">Profit so far</span><span class="value" th:text="${@bdt.money(summary.profit)}"></span><span class="muted">from their goods</span></div>
+  </section>
+  <section class="card">
+    <h2>What you buy from them</h2>
+    <p class="empty" th:if="${items.empty}">Nothing yet.</p>
+    <div class="scroll" th:unless="${items.empty}"><table>
+      <thead><tr><th>Code</th><th>Product</th><th class="n">Bought</th><th class="n">Left</th><th class="n">Lowest cost</th><th class="n">Highest cost</th><th class="n">Latest cost</th></tr></thead>
+      <tbody><tr th:each="i : ${items}"><td class="code" th:text="${i.code}"></td><td><a th:href="@{/products/{c}(c=${i.code})}" th:text="${i.name}"></a></td>
+        <td class="n" th:text="|${@bdt.qty(i.bought)} ${i.unit}|"></td><td class="n" th:text="${@bdt.qty(i.left)}"></td><td class="n" th:text="${@bdt.money(i.lowest)}"></td><td class="n" th:text="${@bdt.money(i.highest)}"></td><td class="n" th:text="${@bdt.money(i.latest)}"></td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2>Purchases</h2>
+    <p class="empty" th:if="${bills.empty}">No purchases yet.</p>
+    <div class="scroll" th:unless="${bills.empty}"><table>
+      <thead><tr><th>Number</th><th>Date</th><th>Note</th><th class="n">Total</th></tr></thead>
+      <tbody><tr th:each="b : ${bills}" th:classappend="${b.voided ? 'voided' : ''}"><td><a th:href="@{/purchases/{id}(id=${b.id})}" th:text="${b.number}"></a> <span class="tag" th:if="${b.voided}">Cancelled</span></td>
+        <td th:text="${#temporals.format(b.date, 'd MMM yyyy')}"></td><td th:text="${b.note}"></td><td class="n" th:text="${@bdt.money(b.total)}"></td></tr></tbody>
+    </table></div>
+  </section>
+  <form class="card form" method="post" th:action="@{/suppliers/{id}(id=${s.id})}">
+    <h2>Edit supplier</h2>
+    <div th:replace="~{parts :: supplier(${s})}"></div>
+    <div class="actions"><button class="btn">Save supplier</button></div>
+  </form>
+</main>
+</body>
+</html>

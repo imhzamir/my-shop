@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('New sale', ~{::main})}">
+<body>
+<main>
+  <h1>New sale</h1>
+  <datalist th:replace="~{parts :: catalog(false)}"></datalist>
+  <ul th:replace="~{parts :: batches}"></ul>
+  <form method="post" th:action="@{/sales}" class="trade" data-trade="sale">
+    <section th:replace="~{parts :: lines('Price (৳)', false)}"></section>
+    <aside class="card form">
+      <label>Discount (৳) <input id="discount" name="discount" type="number" min="0" step="0.01" th:value="${form.discount}" placeholder="0.00"></label>
+      <dl class="totals"><div><dt>Subtotal</dt><dd id="subtotal">৳0.00</dd></div><div class="grand"><dt>To pay</dt><dd id="total">৳0.00</dd></div></dl>
+      <div><label for="cash">Cash received (৳)</label><input id="cash" name="received" type="number" min="0" step="0.01" th:value="${form.received}" placeholder="Paid in full">
+        <button type="button" class="link" id="all-credit">Put it all on baki</button>
+        <p id="change" class="muted" aria-live="polite"></p></div>
+      <label><span id="customer-label">Customer (optional)</span> <input id="customer" name="party" maxlength="150" list="customers" autocomplete="off" th:value="${form.party}" placeholder="Name or phone"></label>
+      <input type="hidden" id="customer-id" name="customerId" th:value="${form.customerId}">
+      <p id="customer-due" class="muted" aria-live="polite" hidden></p>
+      <label id="phone-row">Phone (optional) <input id="phone" name="phone" maxlength="30" inputmode="tel" th:value="${form.phone}"></label>
+      <datalist id="customers"><option th:each="c : ${customers}" th:value="${c.label}" th:data-id="${c.id}" th:data-balance="${c.balance}"></option></datalist>
+      <label th:if="${admin}">Date <input name="date" type="date" required th:max="${today}" th:value="${form.date ?: today}"></label>
+      <button class="btn primary big">Save sale</button>
+    </aside>
+  </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Your account', ~{::main})}">
+<body>
+<main>
+  <h1>Your account</h1>
+  <form class="card form" method="post" th:action="@{/account}">
+    <p class="muted" th:text="|Logged in as ${me} (${admin ? 'admin' : 'staff'})|"></p>
+    <h2>Change password</h2>
+    <div class="row">
+    <label>Current password <input name="current" type="password" required autocomplete="current-password"></label>
+    <label>New password <input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"><small>At least 8 characters.</small></label>
+    </div>
+    <div class="actions"><button class="btn primary">Change password</button></div>
+  </form>
+</main>
+</body>
+</html>

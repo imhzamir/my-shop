@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${account.username}, ~{::main})}">
+<body>
+<main>
+  <h1 th:text="${account.username}"></h1>
+  <form class="card form" method="post" th:action="@{/users/{id}(id=${account.id})}">
+    <div class="row">
+    <label>Full name <input name="fullName" required maxlength="80" th:value="${account.fullName}"></label>
+    <label th:if="${account.username != me}">Type <select name="role"><option th:each="r : ${roles}" th:value="${r.name()}" th:text="${r.label}" th:selected="${r == account.role}"></option></select></label>
+    </div>
+    <th:block th:if="${account.username != me}">
+      <label class="check"><input type="checkbox" name="active" value="true" th:checked="${account.active}"> Can log in</label>
+      <small>Changing either one logs this user out at once.</small>
+    </th:block>
+    <th:block th:if="${account.username == me}">
+      <input type="hidden" name="role" th:value="${account.role.name()}"><input type="hidden" name="active" value="true">
+      <small>This is your own account, so you cannot change its type or switch it off.</small>
+    </th:block>
+    <div class="actions"><button class="btn primary">Save user</button><a class="btn" th:href="@{/users}">All users</a></div>
+  </form>
+  <form class="card form" th:if="${account.username != me}" method="post" th:action="@{/users/{id}/password(id=${account.id})}">
+    <h2>Set a new password</h2>
+    <label>New password <input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+    <div class="actions"><button class="btn">Set password</button></div>
+  </form>
+  <p th:if="${account.username == me}"><a th:href="@{/account}">Change your password</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,72 @@
+package com.aaa.myshop.stock;
+
+import com.aaa.myshop.stock.StockService.Line;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+/** The entry form shared by sales and purchases. Party is the customer or the supplier. */
+public class TradeForm {
+    private LocalDate date;
+    private Long customerId;
+    private String party;
+    private String phone;
+    private String note;
+    private BigDecimal discount;
+    /** Only for sales: money handed over by the customer. Null means the full bill. */
+    private BigDecimal received;
+    private List<Row> lines = new ArrayList<>();
+
+    public static class Row {
+        private String code;
+        private BigDecimal quantity;
+        private BigDecimal price;
+        private BigDecimal salePrice;
+        private BigDecimal fixedCost;
+        private BigDecimal profitPercent;
+
+        public Row() {
+        }
+
+        public Row(String code, BigDecimal quantity, BigDecimal price) {
+            this.code = code;
+            this.quantity = quantity;
+            this.price = price;
+        }
+
+        public String getCode() { return code; }
+        public void setCode(String code) { this.code = code; }
+        public BigDecimal getQuantity() { return quantity; }
+        public void setQuantity(BigDecimal quantity) { this.quantity = quantity; }
+        public BigDecimal getPrice() { return price; }
+        public void setPrice(BigDecimal price) { this.price = price; }
+        public BigDecimal getFixedCost() { return fixedCost; }
+        public void setFixedCost(BigDecimal fixedCost) { this.fixedCost = fixedCost; }
+        public BigDecimal getProfitPercent() { return profitPercent; }
+        public void setProfitPercent(BigDecimal profitPercent) { this.profitPercent = profitPercent; }
+        public BigDecimal getSalePrice() { return salePrice; }
+        public void setSalePrice(BigDecimal salePrice) { this.salePrice = salePrice; }
+    }
+
+    public List<Line> toLines() {
+        return lines.stream().filter(r -> r != null && r.code != null && !r.code.isBlank())
+                .map(r -> new Line(r.code.strip().toUpperCase(Locale.ROOT), r.quantity, r.price, r.salePrice, r.fixedCost)).toList();
+    }
+
+    public LocalDate getDate() { return date; }
+    public void setDate(LocalDate date) { this.date = date; }
+    public Long getCustomerId() { return customerId; }
+    public void setCustomerId(Long customerId) { this.customerId = customerId; }
+    public BigDecimal getReceived() { return received; }
+    public void setReceived(BigDecimal received) { this.received = received; }
+    public String getParty() { return party; }
+    public void setParty(String party) { this.party = party; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
+    public BigDecimal getDiscount() { return discount; }
+    public void setDiscount(BigDecimal discount) { this.discount = discount; }
+    public List<Row> getLines() { return lines; }
+    public void setLines(List<Row> lines) { this.lines = lines; }
+}

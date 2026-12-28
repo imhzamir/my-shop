@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Batches', ~{::main})}">
+<body>
+<main>
+  <div class="head"><div><h1>Batches in stock</h1><p class="muted">Every purchase still on the shelf, longest in the shop first</p></div></div>
+  <section class="kpis three">
+    <div class="card tile"><span class="label">Batches</span><span class="value" th:text="${batches.size()}"></span></div>
+    <div class="card tile"><span class="label">Value at cost</span><span class="value" th:text="${@bdt.money(value)}"></span></div>
+    <div class="card tile"><span class="label">Tied up in old stock</span><span class="value" th:text="${@bdt.money(oldValue)}"></span><span class="muted" th:text="|${old} ${old == 1 ? 'batch' : 'batches'}|"></span></div>
+  </section>
+  <form class="filters" method="get" th:action="@{/batches}">
+    <label>Search <input type="search" name="q" th:value="${q}" placeholder="Name, code or supplier"></label>
+    <label>Category <select name="category"><option value="">All</option>
+      <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}" th:selected="${c.id == category}"></option></select></label>
+    <label>Local or foreign <select name="origin"><option value="">All</option>
+      <option th:each="o : ${origins}" th:value="${o.name()}" th:text="${o.label}" th:selected="${o == origin}"></option></select></label>
+    <button class="btn">Search</button>
+  </form>
+  <section class="card">
+    <p class="empty" th:if="${batches.empty}">No batches found. Each purchase you record makes one.</p>
+    <div class="scroll" th:unless="${batches.empty}"><table>
+      <thead><tr><th>Batch</th><th>Product</th><th>Received</th><th>Supplier</th><th class="n">Bought</th><th class="n">Sold</th><th class="n">Left</th><th class="n">Cost price</th><th class="n">Sale price</th><th class="n">Value at cost</th></tr></thead>
+      <tbody><tr th:each="b : ${batches}">
+        <td class="code" th:text="${b.code}"></td><td><a th:href="@{/products/{c}(c=${b.productCode})}" th:text="${b.name}"></a></td>
+        <td><span th:text="${#temporals.format(b.received, 'd MMM yyyy')}"></span> <span class="tag" th:classappend="${b.old ? 'warn' : ''}" th:text="|${b.old ? '▲ ' : ''}${b.days} ${b.days == 1 ? 'day' : 'days'}|"></span></td>
+        <td><a th:if="${b.supplierId}" th:href="@{/suppliers/{id}(id=${b.supplierId})}" th:text="${b.supplier}"></a><span th:unless="${b.supplierId}" th:text="${b.supplier}"></span></td><td class="n" th:text="${@bdt.qty(b.receivedQty)}"></td><td class="n" th:text="${@bdt.qty(b.sold)}"></td><td class="n" th:text="|${@bdt.qty(b.left)} ${b.unit}|"></td>
+        <td class="n" th:text="${@bdt.money(b.cost)}"></td><td class="n" th:text="${@bdt.money(b.price)}"></td><td class="n" th:text="${@bdt.money(b.value)}"></td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${product.name}, ~{::main})}">
+<body>
+<main th:with="p=${product}">
+  <div class="head"><div><h1 th:text="${p.name}"></h1><p class="muted"><span th:text="|${p.code}, ${p.category.name}${p.origin == null ? '' : ', ' + p.origin.label.toLowerCase()}|"></span> <span class="tag" th:unless="${p.active}">Inactive</span></p></div>
+    <span class="actions" th:if="${admin}"><a class="btn" th:href="@{/products/{c}/edit(c=${p.code})}">Edit</a><a class="btn" th:href="@{/products/new(like=${p.code})}">Add size or colour</a><a class="btn" th:href="@{/adjustments(code=${p.code})}">Adjust stock</a>
+    <a class="btn" th:if="${p.active}" th:href="@{/purchases/new(code=${p.code})}">Buy</a></span></div>
+  <div class="product">
+    <section class="card qr"><div th:utext="${qrSvg}"></div><strong th:text="${p.code}"></strong>
+      <a class="btn" th:if="${p.active}" th:href="@{/labels(code=${p.code})}">Print labels</a></section>
+    <section class="kpis">
+      <div class="card tile"><span class="label">In stock</span><span class="value" th:text="|${@bdt.qty(p.stockQty)} ${p.unit}|"></span><span class="muted" th:text="|Reorder at ${@bdt.qty(p.reorderLevel)}|"></span></div>
+      <div class="card tile"><span class="label">Sale price</span><span class="value" th:text="${p.salePrice.signum() == 0 ? 'Not set' : @bdt.money(p.salePrice)}"></span><span class="muted" th:text="${p.salePrice.signum() == 0 ? 'Set by the first purchase' : 'per ' + p.unit + (admin and p.profitPercent != null ? ', ' + @bdt.qty(p.profitPercent) + '% margin' : '')}"></span></div>
+      <div class="card tile" th:if="${admin}"><span class="label">Average cost</span><span class="value" th:text="${@bdt.money(p.avgCost)}"></span><span class="muted" th:text="|per ${p.unit}|"></span></div>
+      <div class="card tile" th:if="${admin}"><span class="label">Stock value</span><span class="value" th:text="${@bdt.money(p.stockValue)}"></span><span class="muted">at average cost</span></div>
+    </section>
+  </div>
+  <section class="card" th:unless="${batches.empty}">
+    <h2>Batches</h2>
+    <p class="muted" th:if="${admin and !batches.?[cost.signum() == 0].empty}">A batch has no cost, so its whole sale price counts as profit. Enter its cost price (buying price plus fixed cost) to correct the profit.</p>
+    <p class="muted" th:if="${admin}">A sale without a batch number takes the oldest batch first. Leave a price empty to use the product's price.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Batch</th><th>Received</th><th th:if="${admin}">Supplier</th><th class="n" th:if="${admin}">Bought</th><th class="n" th:if="${admin}">Sold</th><th class="n">Left</th><th class="n" th:if="${admin}">Cost price</th><th class="n" th:if="${admin}">Profit so far</th><th class="n">Sale price (৳)</th><th></th></tr></thead>
+      <tbody><tr th:each="b : ${batches}">
+        <td class="code" th:text="${b.code}"></td>
+        <td><span th:text="${#temporals.format(b.received, 'd MMM yyyy')}"></span> <span class="tag warn" th:if="${b.old}" th:text="|▲ ${b.days} days|"></span></td>
+        <td th:if="${admin}"><a th:if="${b.supplierId}" th:href="@{/suppliers/{id}(id=${b.supplierId})}" th:text="${b.supplier}"></a><span th:unless="${b.supplierId}" th:text="${b.supplier}"></span> <span class="muted" th:text="${b.source}"></span></td>
+        <td class="n" th:if="${admin}" th:text="${@bdt.qty(b.receivedQty)}"></td><td class="n" th:if="${admin}" th:text="${@bdt.qty(b.sold)}"></td><td class="n" th:text="${@bdt.qty(b.left)}"></td>
+        <td class="n" th:if="${admin}" ><form class="inline" th:if="${b.cost.signum() == 0}" method="post" th:action="@{/batches/{id}/cost(id=${b.id})}"><span class="tag warn">No cost</span> <input type="hidden" name="product" th:value="${p.code}"><input class="price-in" name="cost" type="number" min="0.01" step="0.01" required placeholder="Cost price" th:aria-label="|Cost price of batch ${b.number}|"><button class="btn">Save</button></form><span th:unless="${b.cost.signum() == 0}" th:text="${@bdt.money(b.cost)}"></span><br><small class="muted" th:if="${b.fixedCost.signum() > 0}" th:text="|${@bdt.money(b.buyingPrice)} + ${@bdt.money(b.fixedCost)}|"></small> <small class="muted" th:text="${b.secretCode}"></small></td><td class="n" th:if="${admin}" th:text="${@bdt.money(b.profit)}"></td>
+        <td class="n"><span th:if="${!admin or b.left.signum() == 0}" th:text="${@bdt.money(b.price)}"></span><form class="inline" th:if="${admin and b.left.signum() > 0}" method="post" th:action="@{/batches/{id}/price(id=${b.id})}"><input type="hidden" name="product" th:value="${p.code}"><input class="price-in" name="price" type="number" min="0" step="0.01" th:value="${b.ownPrice}" th:placeholder="${p.salePrice}" th:aria-label="|Sale price of batch ${b.number}|"><button class="btn">Save</button></form></td>
+        <td class="n"><a th:if="${p.active and b.left.signum() > 0}" th:href="@{/labels(code=${p.code})}">Labels</a></td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="card" th:unless="${sameDesign.empty}">
+    <h2>Other sizes and colours</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Code</th><th>Product</th><th class="n">In stock</th><th class="n">Sale price</th></tr></thead>
+      <tbody><tr th:each="o : ${sameDesign}"><td class="code" th:text="${o.code}"></td><td><a th:href="@{/products/{c}(c=${o.code})}" th:text="${o.name}"></a> <span class="muted" th:text="${o.origin?.label}"></span></td>
+        <td class="n" th:text="|${@bdt.qty(o.stockQty)} ${o.unit}|"></td><td class="n" th:text="${@bdt.money(o.salePrice)}"></td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="card" th:if="${admin}">
+    <h2>Stock history</h2>
+    <p class="empty" th:if="${movements.empty}">No stock yet. <a th:href="@{/purchases/new(code=${p.code})}">Record a purchase</a>.</p>
+    <div class="scroll" th:unless="${movements.empty}"><table>
+      <thead><tr><th>Date</th><th>Type</th><th>Batch</th><th>Reference</th><th class="n">Change</th><th class="n">Balance</th><th class="n">Value at cost</th><th>Note</th></tr></thead>
+      <tbody><tr th:each="m : ${movements}"><td th:text="${#temporals.format(m.movementDate, 'd MMM yyyy')}"></td><td th:text="${m.type.label}"></td><td th:text="${m.batches}"></td><td th:text="${m.reference}"></td>
+        <td class="n" th:text="|${m.quantity.signum() > 0 ? '+' : ''}${@bdt.qty(m.quantity)}|"></td><td class="n" th:text="${@bdt.qty(m.balance)}"></td><td class="n" th:text="${@bdt.money(m.amount)}"></td><td th:text="${m.note}"></td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+</body>
+</html>

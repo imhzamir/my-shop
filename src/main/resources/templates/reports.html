@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Profit and loss', ~{::main})}">
+<body>
+<main th:with="r=${result}">
+  <div class="head"><div><h1>Profit and loss</h1><p class="muted">What the shop earned after costs, expenses and stock loss</p></div>
+    <div th:replace="~{parts :: periods('/reports', '')}"></div></div>
+  <div class="two">
+    <section class="card">
+      <h2 th:text="|${#temporals.format(period.from, 'd MMM yyyy')} to ${#temporals.format(period.to, 'd MMM yyyy')}|"></h2>
+      <table class="statement"><tbody>
+        <tr><td>Sales after discounts</td><td class="n" th:text="${@bdt.money(r.revenue)}"></td></tr>
+        <tr><td>Cost of goods sold</td><td class="n" th:text="${@bdt.money(r.cost.negate())}"></td></tr>
+        <tr class="sum"><td>Gross profit</td><td class="n" th:text="${@bdt.money(r.grossProfit)}"></td></tr>
+        <tr><td>Expenses</td><td class="n" th:text="${@bdt.money(r.expenses.negate())}"></td></tr>
+        <tr><td>Stock damaged, lost or found</td><td class="n" th:text="${@bdt.money(r.stockLoss.negate())}"></td></tr>
+        <tr class="sum"><td th:text="${r.netProfit.signum() < 0 ? 'Net loss' : 'Net profit'}"></td><td class="n" th:text="${@bdt.money(r.netProfit)}"></td></tr>
+      </tbody></table>
+      <p class="muted" th:text="|Sales on baki count on the day of the sale. In this period ${@bdt.money(dues.given)} went on baki and ${@bdt.money(dues.collected)} was collected from customers.|"></p>
+    </section>
+    <section class="card">
+      <h2 th:text="|By ${by.label.toLowerCase()}|"></h2>
+      <div class="seg" role="group" aria-label="Group sales by" id="by">
+        <a th:each="d : ${details}" th:href="@{/reports(by=${d.name()},period=${period.key == 'custom' ? null : period.key},from=${period.key == 'custom' ? period.from : null},to=${period.key == 'custom' ? period.to : null})}" th:text="${d.label}" th:attr="aria-current=${d == by ? 'true' : null}"></a>
+      </div>
+      <p class="empty" th:if="${byDetail.empty}">No sales in this period.</p>
+      <div class="scroll" th:unless="${byDetail.empty}"><table>
+        <thead><tr><th th:text="${by.label}"></th><th class="n">Sold</th><th class="n">Sales</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead>
+        <tbody><tr th:each="x : ${byDetail}"><td th:text="${x.name}"></td><td class="n" th:text="${@bdt.qty(x.quantity)}"></td><td class="n" th:text="${@bdt.money(x.revenue)}"></td>
+          <td class="n" th:text="${@bdt.money(x.profit)}"></td><td class="n" th:text="|${x.margin}%|"></td></tr></tbody>
+      </table></div>
+    </section>
+  </div>
+  <section class="card">
+    <div class="head"><h2>By product</h2><a class="btn" th:href="@{/reports/products.csv(from=${period.from},to=${period.to})}">Download CSV</a></div>
+    <p class="empty" th:if="${byProduct.empty}">No sales in this period.</p>
+    <div class="scroll" th:unless="${byProduct.empty}"><table>
+      <thead><tr><th>Product</th><th class="n">Sold</th><th class="n">Sales</th><th class="n">Cost</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead>
+      <tbody><tr th:each="x : ${byProduct}">
+        <td><a th:href="@{/products/{c}(c=${x.code})}" th:text="${x.name}"></a> <span class="muted" th:text="${x.code}"></span></td>
+        <td class="n" th:text="|${@bdt.qty(x.quantity)} ${x.unit}|"></td><td class="n" th:text="${@bdt.money(x.revenue)}"></td>
+        <td class="n" th:text="${@bdt.money(x.cost)}"></td><td class="n" th:text="${@bdt.money(x.profit)}"></td><td class="n" th:text="|${x.margin}%|"></td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+</body>
+</html>

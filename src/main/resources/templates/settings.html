@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Price settings', ~{::main})}">
+<body>
+<main>
+  <div class="head"><div><h1>Price settings</h1><p class="muted">How cost and sale prices are worked out when you record a purchase</p></div></div>
+  <form class="card form" method="post" th:action="@{/settings}">
+    <div class="row">
+      <label>Usual fixed cost per item (৳) <input name="fixedCost" type="number" min="0" step="0.01" required th:value="${pricing.fixedCost}"><small>Added to the buying price of every item: transport, packing and so on. A product with its own fixed cost uses that instead.</small></label>
+      <label>Usual profit (%) <input name="profitPercent" type="number" min="0" max="1000" step="0.01" required th:value="${pricing.profitPercent}"><small>Added on top of the cost price. A product with its own profit margin uses that instead.</small></label>
+    </div>
+    <p class="muted">You can change both on a single purchase. Goods you already bought keep their prices. Do not also enter the same money under Expenses, or it is counted twice.</p>
+    <div class="actions"><button class="btn primary">Save settings</button></div>
+  </form>
+  <div class="two">
+    <section class="card">
+      <h2>Example</h2>
+      <table class="statement"><tbody>
+        <tr><td>Buying price</td><td class="n" th:text="${@bdt.money(bought)}"></td></tr>
+        <tr><td>Fixed cost</td><td class="n" th:text="${@bdt.money(pricing.fixedCost)}"></td></tr>
+        <tr class="sum"><td>Cost price</td><td class="n" th:text="${@bdt.money(cost)}"></td></tr>
+        <tr><td th:text="|Profit ${@bdt.qty(pricing.profitPercent)}%, rounded up to a whole taka|"></td><td class="n" th:text="${@bdt.money(sale.subtract(cost))}"></td></tr>
+        <tr class="sum"><td>Sale price</td><td class="n" th:text="${@bdt.money(sale)}"></td></tr>
+      </tbody></table>
+    </section>
+    <section class="card">
+      <h2>Secret code on labels</h2>
+      <p>A cost price of <strong th:text="${@bdt.money(cost)}"></strong> is printed as <strong class="code" th:text="${secret}"></strong>.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Digit</th><th class="n" th:each="l, i : ${letters}" th:text="${i.index}"></th></tr></thead>
+        <tbody><tr><td>Letter</td><td class="n" th:each="l : ${letters}"><strong th:text="${l}"></strong></td></tr></tbody>
+      </table></div>
+      <p class="muted">Skip P, B, D and Z when reading a code: they only hide the pattern. Staff do not see this page.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Sample data in a throwaway in-memory database, so the demo needs no PostgreSQL and never touches your data.
+spring:
+  datasource:
+    url: jdbc:h2:mem:demo;MODE=PostgreSQL;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""

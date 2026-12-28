@@ -1,0 +1,30 @@
+# For changing the code: ./mvnw spring-boot:run -Pdev
+# Uses the PostgreSQL installed on this computer (port 5432). The live shop's database is on port 5433.
+# Nothing here reads .env, so dev does not follow the live shop's settings.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/myshop
+    username: postgres
+    password: 12345
+  # Read pages, CSS and JS from the source folder, so a saved change shows on refresh
+  thymeleaf:
+    prefix: file:./src/main/resources/templates/
+    cache: false
+  web:
+    resources:
+      static-locations: file:./src/main/resources/static/
+
+server:
+  port: 8091
+  address: 127.0.0.1   # the login below is public, so only this computer may connect
+
+shop:
+  name: My Shop (dev)
+  admin-user: admin
+  admin-password: 12345
+  reset-password: false
+
+# Uncomment to print every SQL statement
+# logging.level:
+#   org.hibernate.SQL: debug
+#   org.springframework.jdbc.core: debug
