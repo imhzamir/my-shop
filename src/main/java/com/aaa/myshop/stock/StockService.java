@@ -16,7 +16,8 @@ import org.springframework.transaction.annotation.*;
 /** All stock is held in batches. A product's quantity and average cost are the totals of its batches. */
 @Service
 public class StockService {
-    private static final Pattern BATCH_CODE = Pattern.compile("(.+-\\d{5,})-(\\d{2,9})");
+    /** A batch number has two digits, or more without a zero in front, so X-1971-00001 is a product and not a batch. */
+    private static final Pattern BATCH_CODE = Pattern.compile("(.+-\\d{3,})-(\\d{2}|[1-9]\\d{2,8})");
     private final ProductRepository products;
     private final BatchRepository batches;
     private final StockMovementRepository movements;
@@ -46,7 +47,7 @@ public class StockService {
         }
     }
 
-    /** A code taken apart: PANJ-00001 is a product, PANJ-00001-02 is its batch 2. */
+    /** A code taken apart: PANJ-001 is a product, PANJ-001-02 is its batch 2. */
     public record Ref(String product, Integer batch) {
         public static Ref of(String code) {
             String text = code == null ? "" : code.strip().toUpperCase(Locale.ROOT);

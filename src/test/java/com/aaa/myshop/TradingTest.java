@@ -61,11 +61,11 @@ class TradingTest {
 
     @Test
     void codesAreUniqueAndSequentialPerCategory() {
-        assertThat(a).isEqualTo("RICE-00001");
-        assertThat(b).isEqualTo("RICE-00002");
+        assertThat(a).isEqualTo("RICE-001");
+        assertThat(b).isEqualTo("RICE-002");
         Category tea = catalog.addCategory("Tea", "TEA");
         assertThat(catalog.addProduct(tea.getId(), new ProductInput("Tea", "pcs", d("1"), d("0"), true)).getCode())
-                .isEqualTo("TEA-00001");
+                .isEqualTo("TEA-001");
         assertThatThrownBy(() -> catalog.addCategory("Other", "TEA")).isInstanceOf(BusinessException.class);
     }
 
@@ -89,11 +89,11 @@ class TradingTest {
         Long batik = catalog.addCategory("Batik 3 pc").getId();
         ProductInput set = new ProductInput("Batik set", "pcs", d("900"), d("0"), true);
         Product first = catalog.addProducts(batik, "Islampur Fabrics", set).getFirst();
-        assertThat(first.getCode()).isEqualTo("BATIK3PC-ISLA-00001");
+        assertThat(first.getCode()).isEqualTo("BATIK3PC-ISLA-001");
         // The same item from someone else is a product of its own; from the same supplier it is a copy.
-        assertThat(catalog.addProducts(batik, "Islam Traders", set).getFirst().getCode()).isEqualTo("BATIK3PC-ISL2-00002");
-        assertThatThrownBy(() -> catalog.addProducts(batik, "islampur fabrics", set)).hasMessageContaining("BATIK3PC-ISLA-00001");
-        assertThat(catalog.addProducts(batik, " ", set).getFirst().getCode()).isEqualTo("BATIK3PC-00003");
+        assertThat(catalog.addProducts(batik, "Islam Traders", set).getFirst().getCode()).isEqualTo("BATIK3PC-ISL2-002");
+        assertThatThrownBy(() -> catalog.addProducts(batik, "islampur fabrics", set)).hasMessageContaining("BATIK3PC-ISLA-001");
+        assertThat(catalog.addProducts(batik, " ", set).getFirst().getCode()).isEqualTo("BATIK3PC-003");
 
         // A batch label still leads to its product.
         buy(today, line(first.getCode(), "3", "500"));
@@ -103,10 +103,42 @@ class TradingTest {
     }
 
     @Test
+    void codesWithFiveDigitsFromBeforeStillWork() {
+        jdbc.update("update product set code = 'RICE-00001' where code = ?", a);
+        jdbc.update("update product set code = 'RICE-1971-00002' where code = ?", b);
+        buy(today, line("RICE-00001", "3", "60"), line("RICE-1971-00002", "3", "60"));
+        sell(today, "0", line("RICE-00001-01", "1", "80"), line("RICE-1971-00002", "1", "140"), line("RICE-1971-00002-01", "1", "140"));
+        assertThat(catalog.product("RICE-00001").getStockQty()).isEqualByComparingTo("2");
+        assertThat(catalog.product("RICE-1971-00002").getStockQty()).isEqualByComparingTo("1");
+        assertThat(catalog.find("rice-00001-01", 5)).extracting(Product::getCode).containsExactly("RICE-00001");
+    }
+
+    @Test
+    void aSupplierNamedWithDigitsIsNotTakenForAProductNumber() {
+        ProductInput saree = new ProductInput("Saree", "pcs", d("900"), d("0"), true);
+        String code = catalog.addProducts(rice.getId(), "1971", saree).getFirst().getCode();
+        assertThat(code).isEqualTo("RICE-S197-003");
+        buy(today, line(code, "2", "500"));
+        sell(today, "0", line(code, "1", "900"), line(code + "-01", "1", "900"));
+        assertThat(catalog.product(code).getStockQty()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void theNumberGrowsAfter999() {
+        jdbc.update("update category set next_number = 999");
+        assertThat(add("Last with three digits", "10", "0")).isEqualTo("RICE-999");
+        String next = add("First with four", "10", "0");
+        assertThat(next).isEqualTo("RICE-1000");
+        buy(today, line(next, "2", "5"));
+        sell(today, "0", line(next + "-01", "1", "10"));
+        assertThat(catalog.product(next).getStockQty()).isEqualByComparingTo("1");
+    }
+
+    @Test
     void aSupplierFromBeforeCodesGetsOneWhenNeeded() {
         jdbc.update("insert into supplier (name, created_at) values ('Gausia Wholesale', current_timestamp)");
         ProductInput saree = new ProductInput("Saree", "pcs", d("900"), d("0"), true);
-        assertThat(catalog.addProducts(rice.getId(), "Gausia Wholesale", saree).getFirst().getCode()).isEqualTo("RICE-GAUS-00003");
+        assertThat(catalog.addProducts(rice.getId(), "Gausia Wholesale", saree).getFirst().getCode()).isEqualTo("RICE-GAUS-003");
         assertThat(jdbc.queryForObject("select code from supplier", String.class)).isEqualTo("GAUS");
     }
 

@@ -179,7 +179,7 @@ public class CatalogService {
     /** Active products for a typed name or a scanned code, also one of a batch. An exact match comes first. */
     @Transactional(readOnly = true)
     public List<Product> find(String typed, int limit) {
-        String text = typed.strip().toLowerCase(Locale.ROOT).replaceFirst("^(.+-\\d{5,})-\\d{2,}$", "$1");
+        String text = typed.strip().toLowerCase(Locale.ROOT).replaceFirst("^(.+-\\d{3,})-(\\d{2}|[1-9]\\d{2,8})$", "$1");
         if (text.isEmpty()) {
             return List.of();
         }

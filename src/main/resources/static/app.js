@@ -1,6 +1,11 @@
 'use strict';
 const taka = n => (n < 0 ? '-৳' : '৳') + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Labels: a product code too wide for its label gets just small enough to fit.
+document.fonts.ready.then(() => document.querySelectorAll('.label-tag .lcode').forEach(code => {
+  if (code.scrollWidth > code.clientWidth) code.style.fontSize = `${Math.floor(98 * code.clientWidth / code.scrollWidth) / 10}pt`;
+}));
+
 document.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => print()));
 
 // Ask before destructive actions, and stop a double click from saving twice.
@@ -86,7 +91,7 @@ function startTrade(form) {
   const isSale = form.dataset.trade === 'sale';
   const $ = id => document.getElementById(id);
   const scan = $('scan'), body = document.querySelector('#lines tbody'), template = $('line');
-  const catalog = new Map(), batches = new Map(), rows = [], batchCode = /^(.+-\d{5,})-\d{2,}$/;
+  const catalog = new Map(), batches = new Map(), rows = [], batchCode = /^(.+-\d{3,})-(?:\d{2}|[1-9]\d{2,8})$/;
   function read(root) {
     const firstSeen = new Set();
     root.querySelectorAll('#catalog option').forEach(o => {

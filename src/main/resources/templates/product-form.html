@@ -10,7 +10,7 @@
       <select name="categoryId" required><option value="">Choose</option>
         <option th:each="c : ${categories}" th:value="${c.id}" th:text="|${c.name} (${c.code})|" th:selected="${c.id == categoryId}"></option></select>
       <small>Its code starts with the category. <a th:href="@{/categories}">Manage categories</a></small></label>
-    <label th:if="${product == null}">Supplier (optional) <input name="supplier" maxlength="120" list="suppliers" autocomplete="off" th:value="${supplier}" placeholder="Pick one or type a new name"><small>Goes into the code too, such as BATIK3PC-ISLA-00001.</small></label>
+    <label th:if="${product == null}">Supplier (optional) <input name="supplier" maxlength="120" list="suppliers" autocomplete="off" th:value="${supplier}" placeholder="Pick one or type a new name"><small>Goes into the code too, such as BATIK3PC-ISLA-001.</small></label>
     <label>Item or design <input name="name" required maxlength="120" th:value="${input.name}" placeholder="Cotton dress"></label>
     </div>
     <div class="row">

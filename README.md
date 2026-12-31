@@ -67,7 +67,7 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
 ## First steps
 
 1. **Products > Categories**: add a category. Its code is made from the name: Batik 3 pc gets `BATIK3PC`.
-2. **Products > Add product**: it gets the next code in its category, such as `BATIK3PC-00001`, or `BATIK3PC-ISLA-00001` with a supplier. Codes never change.
+2. **Products > Add product**: it gets the next code in its category, such as `BATIK3PC-001`, or `BATIK3PC-ISLA-001` with a supplier. Codes never change.
 3. **Purchases > New purchase**: enter what you buy. For goods already on the shelf, use the supplier "Opening stock".
 4. **Labels**: print QR labels on A4 or on a 50 × 30 mm label printer.
 5. **New sale**: scan the label with a USB or Bluetooth scanner (it types the code and presses Enter), or type a name.
@@ -77,7 +77,7 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
 - **A different item gets its own code.** Add product takes several sizes and colours at once (`M, L, XL` and
   `White, Navy` make six products). Brand and local/foreign can be set too; all of them are filters and report groups.
 - **The same item bought again is a new batch.** Every purchase line makes the next batch of its product, such as
-  `PANJ-00001-02`, with its own date, supplier, cost and, if you like, its own sale price.
+  `PANJ-001-02`, with its own date, supplier, cost and, if you like, its own sale price.
 - **Every purchase entry has a unique code.** It is shown while you enter the purchase and is never used again.
 - **Suppliers** keeps each wholesaler's contact details, purchases, prices over time and the profit from their goods. A new
   name typed on a purchase is added by itself; "Opening stock" is not a supplier.

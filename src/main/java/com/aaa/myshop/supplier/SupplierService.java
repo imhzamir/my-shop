@@ -51,10 +51,11 @@ public class SupplierService {
         return suppliers.save(supplier);
     }
 
-    /** The supplier's part of a product code: Islampur Fabrics gets ISLA. */
+    /** The supplier's part of a product code: Islampur Fabrics gets ISLA. It needs a letter, or it would look like a product number. */
     public String codeOf(Supplier supplier) {
-        if (supplier.getCode() == null) {
-            supplier.setCode(Codes.from(supplier.getName(), 4, "SUP", suppliers::existsByCode));
+        if (supplier.getCode() == null || supplier.getCode().matches("\\d+")) {
+            String code = Codes.from(supplier.getName(), 4, "SUP", suppliers::existsByCode);
+            supplier.setCode(code.matches("\\d+") ? Codes.from("S" + code, 4, "SUP", suppliers::existsByCode) : code);
         }
         return supplier.getCode();
     }

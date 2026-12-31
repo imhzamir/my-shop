@@ -38,13 +38,13 @@ class PagesTest {
     @ParameterizedTest
     @ValueSource(strings = {"/", "/?period=today", "/?period=7d", "/?period=90d", "/?period=year",
             "/?from=2001-01-01&to=2001-02-01", "/?from=1900-01-01&to=2100-01-01", "/reports", "/reports?period=year",
-            "/products", "/products?q=DRESS", "/products?category=", "/products/new", "/products/DRESSES-00001",
-            "/products/DRESSES-00001/edit", "/products/DRESSES-00001/qr.svg", "/categories", "/sales", "/sales?page=2",
+            "/products", "/products?q=DRESS", "/products?category=", "/products/new", "/products/DRESSES-001",
+            "/products/DRESSES-001/edit", "/products/DRESSES-001/qr.svg", "/categories", "/sales", "/sales?page=2",
             "/sales/new", "/sales/1", "/purchases", "/purchases/1", "/purchases/new",
-            "/purchases/new?code=DRESSES-00001&code=DRESSES-00002&qty=5&qty=6", "/adjustments", "/adjustments?code=DRESSES-00001",
-            "/expenses", "/users", "/users/1", "/settings", "/suppliers", "/suppliers?q=islampur", "/suppliers/1", "/suppliers/2", "/suppliers/3", "/purchases/14", "/purchases/new?supplier=1", "/batches", "/batches?q=panjabi&origin=LOCAL&category=1", "/products/PANJ-00001", "/products/new?like=PANJ-00001",
+            "/purchases/new?code=DRESSES-001&code=DRESSES-002&qty=5&qty=6", "/adjustments", "/adjustments?code=DRESSES-001",
+            "/expenses", "/users", "/users/1", "/settings", "/suppliers", "/suppliers?q=islampur", "/suppliers/1", "/suppliers/2", "/suppliers/3", "/purchases/14", "/purchases/new?supplier=1", "/batches", "/batches?q=panjabi&origin=LOCAL&category=1", "/products/PANJ-001", "/products/new?like=PANJ-001",
             "/products?q=panjabi 42&size=42&color=White&origin=LOCAL&brand=", "/reports?by=SIZE&period=year", "/reports?by=ORIGIN&from=2020-01-01&to=2100-01-01",
-            "/customers", "/customers?due=true&q=karim", "/customers/1", "/sales/new?customer=1", "/account", "/labels", "/labels?purchase=1", "/labels?code=DRESSES-00001",
+            "/customers", "/customers?due=true&q=karim", "/customers/1", "/sales/new?customer=1", "/account", "/labels", "/labels?purchase=1", "/labels?code=DRESSES-001",
             "/reports/products.csv?from=2020-01-01&to=2100-01-01"})
     void pageRenders(String url) throws Exception {
         mvc.perform(get(url).with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
@@ -67,7 +67,7 @@ class PagesTest {
         mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("supplier", "Mirpur Benarasi").param("name", "Bridal lehenga")
                 .param("unit", "pcs").param("salePrice", "9000")).andExpect(status().is3xxRedirection());
         String code = catalog.search("bridal lehenga").getFirst().getCode();
-        assertThat(code).matches("DRESSES-MIRP-\\d{5}");
+        assertThat(code).matches("DRESSES-MIRP-\\d{3}");
         mvc.perform(get("/products/" + code).with(admin)).andExpect(content().string(containsString("Mirpur Benarasi")))
                 .andExpect(content().string(containsString("/purchases/new?code=" + code + "&amp;supplier=")));
         mvc.perform(get("/products/" + code).with(user("s").roles("STAFF"))).andExpect(content().string(not(containsString("Mirpur Benarasi"))));
@@ -93,10 +93,10 @@ class PagesTest {
 
     @Test
     void saleFormSavesAndKeepsInputOnError() throws Exception {
-        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-00003")
+        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-003")
                         .param("lines[0].quantity", "1").param("lines[0].price", "850"))
                 .andExpect(status().is3xxRedirection());
-        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-00003")
+        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-003")
                         .param("lines[0].quantity", "99999").param("lines[0].price", "850"))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Not enough stock")))
                 .andExpect(content().string(containsString("data-qty=\"99999\"")));
@@ -104,17 +104,17 @@ class PagesTest {
 
     @Test
     void labelsPrintTheRequestedCopies() throws Exception {
-        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_DRESSES-00001", "3"))
+        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_DRESSES-001", "3"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.split("class=\"label-tag\"", -1)).hasSize(4);
     }
 
     @Test
     void batchLabelsShowTheirOwnCodeAndPrice() throws Exception {
-        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANJ-00001-02", "2"))
+        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANJ-001-02", "2"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.split("class=\"label-tag\"", -1)).hasSize(3);
-        assertThat(html).contains("PANJ-00001-02", "৳950.00", "White", "<span class=\"size\">40</span>", "NPQBQD").doesNotContain("600");
+        assertThat(html).contains("PANJ-001-02", "৳950.00", "White", "<span class=\"size\">40</span>", "NPQBQD").doesNotContain("600");
     }
 
     @Test
@@ -194,7 +194,7 @@ class PagesTest {
 
     @Test
     void qrCodeScansBackToTheProductCode() throws Exception {
-        String svg = new QrCode().svg("DRESSES-00001");
+        String svg = new QrCode().svg("DRESSES-001");
         Matcher box = Pattern.compile("viewBox=\"0 0 (\\d+)").matcher(svg);
         assertThat(box.find()).isTrue();
         int scale = 8;
@@ -208,7 +208,7 @@ class PagesTest {
             }
         }
         Result result = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size, size, pixels))));
-        assertThat(result.getText()).isEqualTo("DRESSES-00001");
+        assertThat(result.getText()).isEqualTo("DRESSES-001");
     }
 
     @Test

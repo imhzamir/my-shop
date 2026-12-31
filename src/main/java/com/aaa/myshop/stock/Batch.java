@@ -86,7 +86,7 @@ public class Batch {
 
     /** Two digits or more, such as 01. */
     public String getNumber() { return "%02d".formatted(batchNo); }
-    /** Printed on the label, such as PANJ-00001-01. */
+    /** Printed on the label, such as PANJ-001-01. */
     public String getCode() { return product.getCode() + "-" + getNumber(); }
     public BigDecimal getPrice() { return salePrice != null ? salePrice : product.getSalePrice(); }
     public Long getId() { return id; }
