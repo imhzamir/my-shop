@@ -142,6 +142,7 @@ a.tile:hover { border-color: var(--axis); }
 .link.remove { color: var(--muted); }
 input, select { width: 100%; min-height: 36px; padding: 0 12px; border: 1px solid var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
 input::placeholder { color: var(--muted); }
+input[readonly] { background: transparent; border-style: dashed; color: var(--muted); cursor: default; }
 input[type=checkbox] { accent-color: var(--accent); }
 label { display: block; font-weight: 500; }
 label input, label select { margin-top: .3rem; font-weight: 400; }
@@ -272,7 +273,7 @@ td input[type=number] { width: 7.5rem; text-align: right; }
 .info { min-width: 0; font-size: 7.5pt; line-height: 1.2; display: grid; gap: 1mm; padding-right: 1mm; }
 .info b, .info .details { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .info .details { font-size: 8.5pt; font-weight: 700; overflow-wrap: anywhere; }
-.info .lcode { font-size: 7pt; white-space: nowrap; }
+.info .lcode { font-size: 7pt; overflow-wrap: anywhere; }
 .info .price { font-size: 10pt; font-weight: 700; }
 
 @media (max-width: 1180px) {

@@ -18,7 +18,7 @@ public class SaleItem {
     private Sale sale;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Product product;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal quantity;
     @Column(precision = 14, scale = 2)
     private BigDecimal unitPrice;

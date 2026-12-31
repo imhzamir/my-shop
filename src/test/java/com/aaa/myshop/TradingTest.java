@@ -41,7 +41,7 @@ class TradingTest {
 
     @BeforeEach
     void setUp() {
-        for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "supplier", "expense", "product", "category")) {
+        for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "expense", "product", "supplier", "category")) {
             jdbc.update("delete from " + t);
         }
         today = LocalDate.now(clock);
@@ -67,6 +67,47 @@ class TradingTest {
         assertThat(catalog.addProduct(tea.getId(), new ProductInput("Tea", "pcs", d("1"), d("0"), true)).getCode())
                 .isEqualTo("TEA-00001");
         assertThatThrownBy(() -> catalog.addCategory("Other", "TEA")).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void categoryCodeIsMadeFromTheName() {
+        assertThat(catalog.addCategory("Dresses").getCode()).isEqualTo("DRESSES");
+        assertThat(catalog.addCategory("batik 3 pc").getCode()).isEqualTo("BATIK3PC");
+        assertThat(catalog.addCategory("Batik 3-pc").getCode()).isEqualTo("BATIK3P2");
+        assertThat(catalog.addCategory("T-shirts").getCode()).isEqualTo("TSHIRTS");
+        assertThat(catalog.addCategory("Embroidered three piece").getCode()).isEqualTo("EMBROIDE");
+        assertThat(catalog.addCategory("Embroidered three piece set").getCode()).isEqualTo("EMBROID2");
+        assertThat(catalog.addCategory("Rice.").getCode()).isEqualTo("RICE2");
+        assertThat(catalog.addCategory("শাড়ি").getCode()).isEqualTo("CAT");
+        assertThat(catalog.addCategory("জামা").getCode()).isEqualTo("CAT2");
+        assertThatThrownBy(() -> catalog.addCategory("DRESSES")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> catalog.addCategory(" ")).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void supplierGoesIntoTheProductCode() {
+        Long batik = catalog.addCategory("Batik 3 pc").getId();
+        ProductInput set = new ProductInput("Batik set", "pcs", d("900"), d("0"), true);
+        Product first = catalog.addProducts(batik, "Islampur Fabrics", set).getFirst();
+        assertThat(first.getCode()).isEqualTo("BATIK3PC-ISLA-00001");
+        // The same item from someone else is a product of its own; from the same supplier it is a copy.
+        assertThat(catalog.addProducts(batik, "Islam Traders", set).getFirst().getCode()).isEqualTo("BATIK3PC-ISL2-00002");
+        assertThatThrownBy(() -> catalog.addProducts(batik, "islampur fabrics", set)).hasMessageContaining("BATIK3PC-ISLA-00001");
+        assertThat(catalog.addProducts(batik, " ", set).getFirst().getCode()).isEqualTo("BATIK3PC-00003");
+
+        // A batch label still leads to its product.
+        buy(today, line(first.getCode(), "3", "500"));
+        sell(today, "0", line(first.getCode() + "-01", "1", "900"));
+        assertThat(catalog.product(first.getCode()).getStockQty()).isEqualByComparingTo("2");
+        assertThat(catalog.find(first.getCode() + "-01", 5)).extracting(Product::getCode).containsExactly(first.getCode());
+    }
+
+    @Test
+    void aSupplierFromBeforeCodesGetsOneWhenNeeded() {
+        jdbc.update("insert into supplier (name, created_at) values ('Gausia Wholesale', current_timestamp)");
+        ProductInput saree = new ProductInput("Saree", "pcs", d("900"), d("0"), true);
+        assertThat(catalog.addProducts(rice.getId(), "Gausia Wholesale", saree).getFirst().getCode()).isEqualTo("RICE-GAUS-00003");
+        assertThat(jdbc.queryForObject("select code from supplier", String.class)).isEqualTo("GAUS");
     }
 
     @Test

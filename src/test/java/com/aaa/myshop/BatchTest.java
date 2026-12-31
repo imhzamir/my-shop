@@ -44,7 +44,7 @@ class BatchTest {
     @BeforeEach
     void setUp() {
         for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer",
-                "purchase_item", "purchase", "batch", "supplier", "expense", "product", "category")) {
+                "purchase_item", "purchase", "batch", "expense", "product", "supplier", "category")) {
             jdbc.update("delete from " + t);
         }
         today = LocalDate.now(clock);
@@ -305,24 +305,101 @@ class BatchTest {
         buy(0, "3", "870");
         purchases.create(today, "Islampur", null, List.of(new Line(p, d("1"), d("100"))));
         Sale first = sell(p, "1");
-        sell(p, "2.5"); // 2 without a cost and 0.5 at 870
+        sell(p, "3"); // 2 without a cost and 1 at 870
         Sale wrong = sell(p + "-03", "1");
         sales.cancel(wrong.getId());
         Period day = Period.of("today", null, null, today);
-        assertThat(analytics.result(day).getNetProfit()).isEqualByComparingTo("2365"); // too high: only 435 of cost
+        assertThat(analytics.result(day).getNetProfit()).isEqualByComparingTo("2330"); // too high: only 870 of cost
         stock.setMissingCost(batch("01").id(), d("850"));
         AnalyticsService.Result r = analytics.result(day);
-        assertThat(r.cost()).isEqualByComparingTo("2985"); // 3 x 850 + 435
-        assertThat(r.getNetProfit()).isEqualByComparingTo("-185");
+        assertThat(r.cost()).isEqualByComparingTo("3420"); // 3 x 850 + 870
+        assertThat(r.getNetProfit()).isEqualByComparingTo("-220");
         assertThat(r.stockLoss()).isZero();
         assertThat(batch("01").getProfit()).isEqualByComparingTo("-150");
         assertThat(sales.bill(first.getId()).getProfit()).isEqualByComparingTo("-50");
-        assertThat(analytics.trend(day).getFirst().profit()).isEqualByComparingTo("-185");
+        assertThat(analytics.trend(day).getFirst().profit()).isEqualByComparingTo("-220");
         // What came in less what went out is what the stock is worth.
         assertThat(jdbc.queryForObject("select sum(amount) from stock_movement", BigDecimal.class))
                 .isEqualByComparingTo(jdbc.queryForObject("select sum(stock_qty * unit_cost) from batch", BigDecimal.class));
         assertThatThrownBy(() -> stock.setMissingCost(batch("01").id(), d("1"))).hasMessageContaining("already has a cost");
         assertThatThrownBy(() -> stock.setMissingCost(batch("02").id(), d("0"))).isInstanceOf(BusinessException.class);
         totalsMatch();
+    }
+
+    @Test
+    void lowMarginLooksAtEachBatchWithItsOwnPrice() {
+        purchases.create(today, null, null, List.of(new Line(p, d("5"), d("500"), d("800"))));
+        purchases.create(today, null, null, List.of(new Line(p, d("20"), d("900"), d("1170"))));
+        assertThat(analytics.decisions().lowMargin()).isEmpty(); // the average cost is 820, above the product's price of 800
+        purchases.create(today, null, null, List.of(new Line(p, d("1"), d("780"), d("800"))));
+        purchases.create(today, null, null, List.of(new Line(p, d("1"), d("900"), d("850"))));
+        assertThat(analytics.decisions().lowMargin()).singleElement().satisfies(m -> {
+            assertThat(m.batch()).isEqualTo("04"); // the worst one
+            assertThat(m.isLoss()).isTrue();
+        });
+        sell(p + "-03", "1", p + "-04", "1");
+        assertThat(analytics.decisions().lowMargin()).isEmpty();
+    }
+
+    @Test
+    void anAdjustmentOverTwoBatchesKeepsOneRowForEach() {
+        buy(5, "2", "0");
+        buy(1, "5", "600");
+        stock.adjust(p, d("3"), false, "Lost");
+        assertThat(jdbc.queryForList("select balance from stock_movement where type = 'ADJUSTMENT' order by id", BigDecimal.class))
+                .usingElementComparator(BigDecimal::compareTo).containsExactly(d("5"), d("4"));
+        stock.setMissingCost(batch("01").id(), d("500"));
+        assertThat(analytics.result(Period.of("today", null, null, today)).stockLoss()).isEqualByComparingTo("1600");
+        totalsMatch();
+    }
+
+    /** Older versions wrote one row for all batches. */
+    @Test
+    void enteringAMissingCostCorrectsOldAdjustmentsOverSeveralBatches() {
+        buy(5, "4", "0");
+        buy(1, "5", "600");
+        sell(p + "-01", "1");
+        sales.cancel(sell(p + "-01", "1").getId());
+        stock.adjust(p + "-01", d("1"), false, "Damaged");
+        stock.adjust(p, d("3"), false, "Lost"); // 2 of batch 01 and 1 of batch 02
+        jdbc.update("delete from stock_movement where note = 'Lost' and batches = '01'");
+        jdbc.update("update stock_movement set batches = '01, 02', quantity = -3 where note = 'Lost'");
+        stock.setMissingCost(batch("01").id(), d("500"));
+        assertThat(jdbc.queryForObject("select amount from stock_movement where note = 'Lost'", BigDecimal.class)).isEqualByComparingTo("-1600");
+        assertThat(analytics.result(Period.of("today", null, null, today)).stockLoss()).isEqualByComparingTo("2100");
+        assertThat(jdbc.queryForObject("select sum(amount) from stock_movement", BigDecimal.class))
+                .isEqualByComparingTo(jdbc.queryForObject("select sum(stock_qty * unit_cost) from batch", BigDecimal.class));
+    }
+
+    @Test
+    void aLimitedSellerCannotGoFarBelowTheUsualPrice() {
+        purchases.create(today, null, null, List.of(new Line(p, d("5"), d("500"), d("800"))));
+        purchases.create(today, null, null, List.of(new Line(p, d("5"), d("600"), d("1000"))));
+        assertThatThrownBy(() -> limited(p, "1", "719.99", null)).hasMessageContaining("৳720.00");
+        assertThatThrownBy(() -> limited(p, "1", "800", "80.01")).hasMessageContaining("Ask an admin");
+        assertThatThrownBy(() -> limited(p + "-02", "1", "800", null)).hasMessageContaining("৳900.00");
+        assertThat(catalog.product(p).getStockQty()).isEqualByComparingTo("10");
+        limited(p, "1", "800", "80");
+        limited(p, "6", "800", null); // also uses batch 02, but at the price the form suggests
+        totalsMatch();
+    }
+    void limited(String code, String qty, String price, String discount) {
+        sales.create(today, new SaleService.Buyer(null, null, null), discount == null ? null : d(discount), null, "staff",
+                List.of(new Line(code, d(qty), d(price))), 10);
+    }
+
+    @Test
+    void quantitiesAreAlwaysWholeNumbers() {
+        assertThatThrownBy(() -> buy(1, "2.5", "500")).hasMessageContaining("must be a whole number");
+        buy(1, "10.000", "500"); // whole, however it is written
+        assertThatThrownBy(() -> sell(p, "0.5")).hasMessageContaining("must be a whole number");
+        assertThatThrownBy(() -> stock.adjust(p, d("1.5"), false, "Lost")).hasMessageContaining("must be a whole number");
+        assertThatThrownBy(() -> catalog.addProduct(category, new ProductInput("Silk", "pcs", d("1"), d("2.5"), true)))
+                .hasMessageContaining("Reorder level must be a whole number");
+        sell(p, "3");
+        assertThat(catalog.product(p).getStockQty()).isEqualTo(d("7"));
+        assertThat(jdbc.queryForList("""
+                select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and numeric_scale > 0
+                   and (column_name in ('quantity', 'balance', 'reorder_level') or column_name like '%qty')""", String.class)).isEmpty();
     }
 }

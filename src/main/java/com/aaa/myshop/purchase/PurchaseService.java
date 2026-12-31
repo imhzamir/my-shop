@@ -39,14 +39,14 @@ public class PurchaseService {
     public Purchase create(LocalDate date, String supplier, String supplierPhone, String note, List<Line> entered) {
         LocalDate day = Check.notFuture(date, LocalDate.now(clock));
         Purchase purchase = new Purchase(day, Check.optional(supplier, "Supplier", 120),
-                suppliers.forPurchase(supplier, supplierPhone),
-                Check.optional(note, "Note", 250), LocalDateTime.now(clock));
+                suppliers.named(supplier, supplierPhone),
+                Check.optional(note, "Note", 250), CurrentUser.name(), LocalDateTime.now(clock));
         // Scanning an old label means "the same item again", so only its product matters.
         List<Line> lines = entered.stream().map(l -> new Line(StockService.Ref.of(l.code()).product(), l.quantity(), l.price(), l.salePrice(), l.fixedCost())).toList();
         Map<String, Product> locked = stock.lockForLines(lines);
         for (Line line : lines) {
             Product product = locked.get(line.code());
-            BigDecimal qty = Check.positive(line.quantity(), "Quantity of " + product.getName(), 3);
+            BigDecimal qty = Check.quantity(line.quantity(), "Quantity of " + product.getName());
             BigDecimal cost = Check.notNegative(line.price(), "Unit cost of " + product.getName(), 2);
             BigDecimal fixed = line.fixedCost() == null ? BigDecimal.ZERO : Check.notNegative(line.fixedCost(), "Fixed cost of " + product.getName(), 2);
             if (product.getSalePrice().signum() == 0 && line.salePrice() != null) {
@@ -83,6 +83,6 @@ public class PurchaseService {
             stock.record(item.getProduct(), MovementType.PURCHASE_VOID, LocalDate.now(clock), item.getQuantity().negate(),
                     item.getBatch().costOf(item.getQuantity()).negate(), item.getProduct().getStockQty(), item.getBatch().getNumber(), purchase.getNumber(), null);
         }
-        purchase.markVoided();
+        purchase.markVoided(CurrentUser.name());
     }
 }

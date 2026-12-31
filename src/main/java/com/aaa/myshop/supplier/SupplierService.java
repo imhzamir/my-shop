@@ -47,7 +47,16 @@ public class SupplierService {
     public Supplier add(Details details) {
         Supplier supplier = new Supplier(LocalDateTime.now(clock));
         describe(supplier, details);
+        codeOf(supplier);
         return suppliers.save(supplier);
+    }
+
+    /** The supplier's part of a product code: Islampur Fabrics gets ISLA. */
+    public String codeOf(Supplier supplier) {
+        if (supplier.getCode() == null) {
+            supplier.setCode(Codes.from(supplier.getName(), 4, "SUP", suppliers::existsByCode));
+        }
+        return supplier.getCode();
     }
 
     public void update(Long id, Details details) {
@@ -70,8 +79,8 @@ public class SupplierService {
                 Check.optional(d.address(), "Address", 250), Check.optional(d.note(), "Note", 250));
     }
 
-    /** The supplier of a purchase, added if the name is new. Null for no name and for "Opening stock". */
-    public Supplier forPurchase(String name, String phone) {
+    /** The supplier of a purchase or product, added if the name is new. Null for no name and for "Opening stock". */
+    public Supplier named(String name, String phone) {
         String clean = Check.optional(name, "Supplier", 120);
         if (clean == null || clean.equalsIgnoreCase("Opening stock")) {
             return null;

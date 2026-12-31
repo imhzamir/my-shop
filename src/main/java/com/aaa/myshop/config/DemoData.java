@@ -54,20 +54,20 @@ class DemoData implements ApplicationRunner {
     }
 
     private static final List<Item> ITEMS = List.of(
-            new Item("Rice and grains", "Miniket rice", "kg", 68, 78, 60, 14),
-            new Item("Rice and grains", "Red lentil", "kg", 122, 140, 20, 4),
-            new Item("Rice and grains", "Atta flour 2kg", "pcs", 105, 120, 15, 2.5),
-            new Item("Beverages", "Tea leaf 400g", "pcs", 195, 230, 10, 2),
-            new Item("Beverages", "Mineral water 1L", "pcs", 17, 25, 48, 11),
-            new Item("Beverages", "Mango juice 250ml", "pcs", 21, 30, 24, 5),
-            new Item("Snacks", "Butter biscuit", "pcs", 38, 50, 24, 5),
-            new Item("Snacks", "Potato crackers", "pcs", 12, 15, 40, 9),
-            new Item("Snacks", "Imported chocolate box", "pcs", 640, 850, 0, 0),
-            new Item("Toiletries", "Bath soap 100g", "pcs", 46, 58, 24, 4),
-            new Item("Toiletries", "Shampoo 180ml", "pcs", 182, 235, 8, 1),
-            new Item("Toiletries", "Detergent 1kg", "pcs", 128, 135, 12, 2),
-            new Item("Stationery", "Exercise book", "pcs", 32, 45, 20, 2.5),
-            new Item("Stationery", "Ball pen", "pcs", 4, 5, 50, 7));
+            new Item("Dresses", "Cotton dress", "pcs", 420, 650, 14, 3),
+            new Item("Dresses", "Georgette dress", "pcs", 780, 1150, 6, 1.5),
+            new Item("Dresses", "Winter velvet dress", "pcs", 640, 850, 0, 0),
+            new Item("Sarees", "Tangail cotton saree", "pcs", 750, 1100, 6, 1.5),
+            new Item("Sarees", "Printed silk saree", "pcs", 1250, 1700, 4, 1),
+            new Item("Sarees", "Jamdani saree", "pcs", 2800, 3800, 2, 0.5),
+            new Item("Three pieces", "Cotton three piece", "pcs", 680, 950, 12, 2.5),
+            new Item("Three pieces", "Lawn three piece", "pcs", 900, 1350, 10, 2),
+            new Item("Three pieces", "Embroidered three piece", "pcs", 1650, 2250, 3, 0.6),
+            new Item("Tops", "Printed top", "pcs", 260, 390, 12, 2.5),
+            new Item("Tops", "Denim top", "pcs", 480, 505, 4, 1),
+            new Item("Kids dresses", "Kids frock", "pcs", 320, 480, 10, 2),
+            new Item("Kids dresses", "Kids party dress", "pcs", 690, 980, 4, 1),
+            new Item("Kids dresses", "School dress", "pcs", 450, 620, 5, 1.2));
 
     @Override
     @Transactional // all or nothing, so a stopped start does not leave half the data
@@ -80,8 +80,9 @@ class DemoData implements ApplicationRunner {
         LocalDate today = LocalDate.now(clock);
         LocalDate start = today.minusDays(120);
         Map<String, Long> categoryIds = new HashMap<>();
-        Map.of("Rice and grains", "RICE", "Beverages", "BEV", "Snacks", "SNK", "Toiletries", "TLT", "Stationery", "STN")
-                .forEach((name, code) -> categoryIds.put(name, catalog.addCategory(name, code).getId()));
+        for (Item i : ITEMS) {
+            categoryIds.computeIfAbsent(i.category(), name -> catalog.addCategory(name).getId());
+        }
 
         Map<String, Item> byCode = new LinkedHashMap<>();
         for (Item i : ITEMS) {
@@ -102,7 +103,7 @@ class DemoData implements ApplicationRunner {
                         lines.add(new Line(code, BigDecimal.valueOf(qty), cost));
                     }
                 });
-                purchases.create(day, n % 20 == 0 ? "Karwan Bazar Traders" : "Chawkbazar Wholesale", null, lines);
+                purchases.create(day, n % 20 == 0 ? "Gausia Wholesale" : "Chawkbazar Wholesale", null, lines);
             }
             sell(day, random, byCode);
             if (day.getDayOfMonth() == 1) {
@@ -113,30 +114,29 @@ class DemoData implements ApplicationRunner {
                 expenses.save(new Expense(day, "Transport", new BigDecimal("350"), "Van fare"));
             }
         }
-        String rice = catalog.search("miniket").getFirst().getCode();
-        BigDecimal ricePrice = BigDecimal.valueOf(78);
+        String dress = catalog.search("cotton dress").getFirst().getCode();
+        BigDecimal dressPrice = BigDecimal.valueOf(650);
         Long karim = customers.add("Abdul Karim", "01711000001", "Demo road 1").getId();
         customers.addOldDue(karim, today.minusDays(75), BigDecimal.valueOf(1200), "From the paper khata", "admin");
         customers.pay(karim, today.minusDays(50), BigDecimal.valueOf(500), null, "staff");
         sales.create(today.minusDays(6), new SaleService.Buyer(karim, null, null), null, BigDecimal.ZERO, "staff",
-                List.of(new Line(rice, BigDecimal.valueOf(5), ricePrice)));
+                List.of(new Line(dress, BigDecimal.ONE, dressPrice)));
         sales.create(today.minusDays(3), new SaleService.Buyer(null, "Rahima Begum", "01811000002"), null,
-                BigDecimal.valueOf(500), "staff", List.of(new Line(rice, BigDecimal.TEN, ricePrice)));
+                BigDecimal.valueOf(500), "staff", List.of(new Line(dress, BigDecimal.TWO, dressPrice)));
 
-        String water = catalog.search("mineral water").getFirst().getCode();
-        stock.adjust(water, BigDecimal.valueOf(3), false, "Bottles damaged in delivery");
-        clothes(today);
+        String top = catalog.search("printed top").getFirst().getCode();
+        stock.adjust(top, BigDecimal.valueOf(3), false, "Stained in delivery");
+        variants(today, categoryIds.get("Dresses"));
     }
 
     /** The same items bought twice at different costs, to show sizes, colours and batches. */
-    private void clothes(LocalDate today) {
+    private void variants(LocalDate today, Long dresses) {
         Long panjabi = catalog.addCategory("Panjabi", "PANJ").getId();
-        Long bags = catalog.addCategory("Bags", "BAG").getId();
         List<Product> cotton = catalog.addProducts(panjabi, new ProductInput("Cotton panjabi", "pcs", BigDecimal.valueOf(850),
                 BigDecimal.valueOf(2), true, "40, 42, 44", "White, Navy", null, Origin.LOCAL));
         Product silk = catalog.addProduct(panjabi, new ProductInput("Silk panjabi", "pcs", BigDecimal.valueOf(2400),
                 BigDecimal.ONE, true, "42", "Maroon", null, Origin.FOREIGN));
-        Product bag = catalog.addProduct(bags, new ProductInput("Ladies hand bag", "pcs", BigDecimal.valueOf(1250),
+        Product gown = catalog.addProduct(dresses, new ProductInput("Party gown", "pcs", BigDecimal.valueOf(1250),
                 BigDecimal.valueOf(2), true, null, "Black", null, Origin.FOREIGN));
         List<Line> first = new ArrayList<>();
         List<Line> second = new ArrayList<>();
@@ -145,14 +145,14 @@ class DemoData implements ApplicationRunner {
             second.add(new Line(p.getCode(), BigDecimal.valueOf(6), BigDecimal.valueOf(600), BigDecimal.valueOf(950)));
         }
         first.add(new Line(silk.getCode(), BigDecimal.valueOf(5), BigDecimal.valueOf(1700)));
-        first.add(new Line(bag.getCode(), BigDecimal.TEN, BigDecimal.valueOf(800)));
-        second.add(new Line(bag.getCode(), BigDecimal.valueOf(6), BigDecimal.valueOf(890)));
+        first.add(new Line(gown.getCode(), BigDecimal.TEN, BigDecimal.valueOf(800)));
+        second.add(new Line(gown.getCode(), BigDecimal.valueOf(6), BigDecimal.valueOf(890)));
         purchases.create(today.minusDays(95), "Islampur Fabrics", null, first);
         purchases.create(today.minusDays(30), "Islampur Fabrics", null, second);
         String white40 = cotton.getFirst().getCode();
         sales.createPaid(today.minusDays(20), null, null, null, "staff", List.of(
                 new Line(white40, BigDecimal.valueOf(3), BigDecimal.valueOf(850)),
-                new Line(bag.getCode(), BigDecimal.valueOf(2), BigDecimal.valueOf(1250))));
+                new Line(gown.getCode(), BigDecimal.valueOf(2), BigDecimal.valueOf(1250))));
         sales.createPaid(today.minusDays(4), null, null, null, "staff", List.of(
                 new Line(white40 + "-02", BigDecimal.TWO, BigDecimal.valueOf(950)),
                 new Line(cotton.get(1).getCode(), BigDecimal.valueOf(4), BigDecimal.valueOf(850))));

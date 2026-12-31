@@ -21,23 +21,24 @@ public class StockMovement {
     @Column(length = 20)
     private MovementType type;
     private LocalDate movementDate;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal quantity;
     @Column(precision = 16, scale = 2)
     private BigDecimal amount;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal balance;
     /** Numbers of the batches that moved; null for movements from before batches. */
     private String batches;
     private String reference;
     private String note;
+    private String enteredBy;
     private LocalDateTime createdAt;
 
     protected StockMovement() {
     }
 
     StockMovement(Product product, MovementType type, LocalDate movementDate, BigDecimal quantity,
-                  BigDecimal amount, BigDecimal balance, String batches, String reference, String note, LocalDateTime createdAt) {
+                  BigDecimal amount, BigDecimal balance, String batches, String reference, String note, String enteredBy, LocalDateTime createdAt) {
         this.product = product;
         this.type = type;
         this.movementDate = movementDate;
@@ -47,6 +48,7 @@ public class StockMovement {
         this.batches = batches;
         this.reference = reference;
         this.note = note;
+        this.enteredBy = enteredBy;
         this.createdAt = createdAt;
     }
 
@@ -62,5 +64,6 @@ public class StockMovement {
     public String getBatches() { return batches; }
     public String getReference() { return reference; }
     public String getNote() { return note; }
+    public String getEnteredBy() { return enteredBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

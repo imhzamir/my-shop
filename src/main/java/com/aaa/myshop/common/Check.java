@@ -29,6 +29,11 @@ public final class Check {
         return text;
     }
 
+    /** Goods are counted in whole units only. */
+    public static BigDecimal quantity(BigDecimal value, String label) {
+        return positive(value, label, 0);
+    }
+
     public static BigDecimal positive(BigDecimal value, String label, int decimals) {
         BigDecimal number = notNegative(value, label, decimals);
         if (number.signum() == 0) {
@@ -48,7 +53,7 @@ public final class Check {
             throw new BusinessException(label + " is too large.");
         }
         if (value.stripTrailingZeros().scale() > decimals) {
-            throw new BusinessException(label + " can have at most " + decimals + " decimal places.");
+            throw new BusinessException(decimals == 0 ? label + " must be a whole number." : label + " can have at most " + decimals + " decimal places.");
         }
         return value.setScale(decimals);
     }

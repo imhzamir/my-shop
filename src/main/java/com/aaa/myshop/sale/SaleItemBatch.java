@@ -15,7 +15,7 @@ public class SaleItemBatch {
     private SaleItem item;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Batch batch;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal quantity;
 
     protected SaleItemBatch() {

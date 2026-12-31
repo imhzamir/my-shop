@@ -40,7 +40,7 @@ class DuesTest {
 
     @BeforeEach
     void setUp() {
-        for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "supplier", "product", "category", "expense")) {
+        for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "product", "supplier", "category", "expense")) {
             jdbc.update("delete from " + t);
         }
         today = LocalDate.now(clock);

@@ -2,6 +2,7 @@ package com.aaa.myshop.product;
 
 import com.aaa.myshop.common.*;
 import com.aaa.myshop.pricing.PricingService;
+import com.aaa.myshop.supplier.*;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Stream;
@@ -12,12 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class CatalogService {
     private static final int MAX_VARIANTS = 200;
+    private static final int MAX_CODE = 8;
     private final CategoryRepository categories;
     private final ProductRepository products;
+    private final SupplierService suppliers;
 
-    CatalogService(CategoryRepository categories, ProductRepository products) {
+    CatalogService(CategoryRepository categories, ProductRepository products, SupplierService suppliers) {
         this.categories = categories;
         this.products = products;
+        this.suppliers = suppliers;
     }
 
     /** name is the item or design; when adding, size and color may list several, separated by commas. */
@@ -38,11 +42,17 @@ public class CatalogService {
         }
     }
 
+    /** The code comes from the name. */
+    public Category addCategory(String name) {
+        String cleanName = Check.required(name, "Category name", 80);
+        return addCategory(cleanName, Codes.from(cleanName, MAX_CODE, "CAT", categories::existsByCode));
+    }
+
     public Category addCategory(String name, String code) {
         String cleanName = Check.required(name, "Category name", 80);
-        String cleanCode = Check.required(code, "Category code", 5).toUpperCase(Locale.ROOT);
-        if (!cleanCode.matches("[A-Z0-9]{2,5}")) {
-            throw new BusinessException("Category code must be 2 to 5 English letters or digits, such as RICE.");
+        String cleanCode = Check.required(code, "Category code", MAX_CODE).toUpperCase(Locale.ROOT);
+        if (!cleanCode.matches("[A-Z0-9]{2,8}")) {
+            throw new BusinessException("Category code must be 2 to 8 English letters or digits, such as BATIK3PC.");
         }
         if (categories.existsByNameIgnoreCase(cleanName)) {
             throw new BusinessException("There is already a category called " + cleanName + ".");
@@ -75,8 +85,12 @@ public class CatalogService {
         return addProducts(categoryId, input).getFirst();
     }
 
-    /** Adds one product for every colour and size, each with its own code and stock. */
     public List<Product> addProducts(Long categoryId, ProductInput input) {
+        return addProducts(categoryId, null, input);
+    }
+
+    /** Adds one product for every colour and size, each with its own code and stock. A new supplier name is added to the suppliers. */
+    public List<Product> addProducts(Long categoryId, String supplierName, ProductInput input) {
         if (categoryId == null) {
             throw new BusinessException("Choose a category.");
         }
@@ -87,12 +101,14 @@ public class CatalogService {
         if (count > MAX_VARIANTS) {
             throw new BusinessException("That makes %d products. Add at most %d at a time.".formatted(count, MAX_VARIANTS));
         }
+        Supplier supplier = suppliers.named(supplierName, null);
+        String supplierCode = supplier == null ? null : suppliers.codeOf(supplier);
         Map<String, Product> existing = new HashMap<>();
         products.findByCategoryIdOrderById(categoryId).forEach(p -> existing.put(key(p), p));
         List<Product> added = new ArrayList<>();
         for (String color : colors.isEmpty() ? Collections.singletonList((String) null) : colors) {
             for (String size : sizes.isEmpty() ? Collections.singletonList((String) null) : sizes) {
-                Product product = new Product(category, category.takeProductCode());
+                Product product = new Product(category, category.takeProductCode(supplierCode), supplier == null ? null : supplier.getId());
                 apply(product, input.with(size, color));
                 rejectCopy(existing.put(key(product), product));
                 added.add(products.save(product));
@@ -122,7 +138,7 @@ public class CatalogService {
 
     /** Two products with the same key are the same item. */
     private static String key(Product p) {
-        return (p.getName() + "|" + p.getOrigin()).toLowerCase(Locale.ROOT);
+        return (p.getName() + "|" + p.getOrigin() + "|" + p.getSupplierId()).toLowerCase(Locale.ROOT);
     }
 
     private static Stream<String> split(String text) {
@@ -146,7 +162,7 @@ public class CatalogService {
                 Check.notNegative(in.salePrice(), "Sale price", 2),
                 in.fixedCost() == null ? null : Check.notNegative(in.fixedCost(), "Fixed cost", 2),
                 in.profitPercent() == null ? null : PricingService.percent(in.profitPercent()),
-                Check.notNegative(in.reorderLevel(), "Reorder level", 3), in.active());
+                Check.notNegative(in.reorderLevel(), "Reorder level", 0), in.active());
     }
 
     /** True if every typed word appears somewhere, so "panjabi 42" finds "Cotton panjabi, White, 42". */
@@ -158,6 +174,19 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public List<Product> search(String typed) {
         return products.filter(null, "", "", "", null).stream().filter(p -> matches(typed, p.getName() + " " + p.getCode())).toList();
+    }
+
+    /** Active products for a typed name or a scanned code, also one of a batch. An exact match comes first. */
+    @Transactional(readOnly = true)
+    public List<Product> find(String typed, int limit) {
+        String text = typed.strip().toLowerCase(Locale.ROOT).replaceFirst("^(.+-\\d{5,})-\\d{2,}$", "$1");
+        if (text.isEmpty()) {
+            return List.of();
+        }
+        String longest = Arrays.stream(text.split("\\s+")).max(Comparator.comparingInt(String::length)).orElseThrow();
+        return products.findActiveContaining(longest).stream().filter(p -> matches(text, p.getName() + " " + p.getCode()))
+                .sorted(Comparator.comparing((Product p) -> !p.getCode().equalsIgnoreCase(text) && !p.getName().equalsIgnoreCase(text)))
+                .limit(limit).toList();
     }
 
     @Transactional(readOnly = true)

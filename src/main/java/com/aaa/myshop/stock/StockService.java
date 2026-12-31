@@ -125,6 +125,14 @@ public class StockService {
         return taken;
     }
 
+    /** The usual price of a code, as the sale form suggests it: its batch's, or that of the batch that would sell first. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal usualPrice(Product product, String code) {
+        Integer batchNo = Ref.of(code).batch();
+        return batchNo != null ? batch(product, batchNo).getPrice()
+                : batches.findOpen(product.getId()).stream().findFirst().map(Batch::getPrice).orElse(product.getSalePrice());
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void putBack(Batch batch, BigDecimal qty) {
         batch.putBack(qty);
@@ -168,7 +176,7 @@ public class StockService {
     public void record(Product product, MovementType type, LocalDate date, BigDecimal quantity, BigDecimal amount,
                        BigDecimal balance, String batches, String reference, String note) {
         movements.save(new StockMovement(product, type, date, quantity, amount, balance, batches, reference, note,
-                LocalDateTime.now(clock)));
+                CurrentUser.name(), LocalDateTime.now(clock)));
     }
 
     /** "01, 02", shortened if a sale emptied very many batches. */
@@ -180,14 +188,12 @@ public class StockService {
     /** Damage, loss, own use (negative) or goods found again (positive), valued at the cost of its batch. */
     @Transactional
     public void adjust(String code, BigDecimal quantity, boolean increase, String reason) {
-        BigDecimal qty = Check.positive(quantity, "Quantity", 3);
+        BigDecimal qty = Check.quantity(quantity, "Quantity");
         String note = Check.required(reason, "Reason", 250);
         Ref ref = Ref.of(code);
         Product product = products.lockByCodes(List.of(ref.product()))
                 .stream().findFirst().orElseThrow(() -> new BusinessException("No product has the code " + code + "."));
         LocalDate today = LocalDate.now(clock);
-        List<Batch> used;
-        BigDecimal amount;
         if (increase) {
             // Goods never recorded as bought would count as pure profit here, so they have to come in as a purchase.
             BigDecimal missing = movements.missing(product.getId()).max(BigDecimal.ZERO);
@@ -202,15 +208,16 @@ public class StockService {
                     : batches.findFirstByProductIdAndVoidedFalseOrderByBatchNoDesc(product.getId())
                             .orElseThrow(() -> new BusinessException(product.getName() + " has no batch. Use New purchase."));
             putBack(batch, qty);
-            used = List.of(batch);
-            amount = batch.costOf(qty);
+            record(product, MovementType.ADJUSTMENT, today, qty, batch.costOf(qty), product.getStockQty(), batch.getNumber(), null, note);
         } else {
-            List<Taken> taken = take(product, code, qty);
-            used = taken.stream().map(Taken::batch).toList();
-            amount = taken.stream().map(Taken::cost).reduce(BigDecimal.ZERO, BigDecimal::add).negate();
+            // One history row per batch, so that each keeps the exact value of its own goods.
+            BigDecimal balance = product.getStockQty();
+            for (Taken t : take(product, code, qty)) {
+                balance = balance.subtract(t.quantity());
+                record(product, MovementType.ADJUSTMENT, today, t.quantity().negate(), t.cost().negate(), balance,
+                        t.batch().getNumber(), null, note);
+            }
         }
-        record(product, MovementType.ADJUSTMENT, today, increase ? qty : qty.negate(), amount, product.getStockQty(),
-                numbers(used), null, note);
     }
 
     /**
@@ -262,7 +269,39 @@ public class StockService {
                           where m.product_id = :product and m.batches = :number)
                            and type = 'ADJUSTMENT' and quantity > 0""")
                 .param("product", productId).param("number", batch.getNumber()).update();
+        correctSharedAdjustments(batch, productId, unitCost);
         return product.getCode();
+    }
+
+    /**
+     * Older adjustments have one history row for all the batches they used, without how much came from each. What left
+     * this batch without being sold, less its own rows, must be in those rows; the oldest are filled first.
+     */
+    private void correctSharedAdjustments(Batch batch, Long productId, BigDecimal unitCost) {
+        BigDecimal left = jdbc.sql("""
+                        select b.received_qty - b.stock_qty
+                             - (select coalesce(sum(u.quantity), 0) from sale_item_batch u join sale_item i on i.id = u.sale_item_id
+                                  join sale s on s.id = i.sale_id where u.batch_id = b.id and not s.voided)
+                             + (select coalesce(sum(m.quantity), 0) from stock_movement m
+                                 where m.product_id = b.product_id and m.type = 'ADJUSTMENT' and m.batches = :number)
+                          from batch b where b.id = :batch""")
+                .param("batch", batch.getId()).param("number", batch.getNumber()).query(BigDecimal.class).single();
+        record Shared(Long id, BigDecimal quantity) {
+        }
+        List<Shared> rows = jdbc.sql("""
+                        select id, -quantity from stock_movement where product_id = :product and type = 'ADJUSTMENT' and quantity < 0
+                           and batches <> :number and ', ' || batches || ',' like :pattern order by id""")
+                .param("product", productId).param("number", batch.getNumber()).param("pattern", "%, " + batch.getNumber() + ",%")
+                .query((rs, n) -> new Shared(rs.getLong(1), rs.getBigDecimal(2))).list();
+        for (Shared row : rows) {
+            BigDecimal part = left.min(row.quantity());
+            if (part.signum() <= 0) {
+                return;
+            }
+            jdbc.sql("update stock_movement set amount = amount - :value where id = :id")
+                    .param("value", part.multiply(unitCost).setScale(2, RoundingMode.HALF_UP)).param("id", row.id()).update();
+            left = left.subtract(part);
+        }
     }
 
     private void update(String sql, Long batchId, BigDecimal cost) {

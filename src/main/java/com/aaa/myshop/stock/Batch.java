@@ -30,9 +30,9 @@ public class Batch {
     /** Set only when this batch sells at a different price from the product. */
     @Column(precision = 14, scale = 2)
     private BigDecimal salePrice;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal receivedQty;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal stockQty;
     private boolean voided;
     private LocalDateTime createdAt;

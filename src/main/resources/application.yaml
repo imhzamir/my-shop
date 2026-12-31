@@ -24,6 +24,7 @@ spring:
 
 server:
   port: ${SHOP_PORT:8090}
+  address: ${SHOP_ADDRESS:}   # empty = any computer on the network may connect; 127.0.0.1 = only this one
   servlet:
     session:
       timeout: 12h
@@ -32,11 +33,12 @@ shop:
   name: ${SHOP_NAME:My Shop}
   # The first start creates this admin; other users are added in the app
   admin-user: ${SHOP_USER:admin}
-  admin-password: ${SHOP_PASSWORD:}   # empty = 12345
+  admin-password: ${SHOP_PASSWORD:}   # empty = a random one, shown once in the log
   reset-password: ${SHOP_RESET_PASSWORD:false}
   zone: Asia/Dhaka
   restock-days: 30         # suggested orders cover this many days of sales
   urgent-cover-days: 7     # warn when stock lasts fewer days than this
   dead-stock-days: 60      # no sale for this long = slow stock
   late-due-days: 30        # remind about customer dues older than this
+  staff-max-discount-percent: 10   # staff cannot sell a bill for less than its usual prices minus this
   low-margin-percent: 10   # warn when margin on the sale price is below this

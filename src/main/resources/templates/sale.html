@@ -5,7 +5,7 @@
   <div class="head no-print"><h1 th:text="|Bill ${sale.number}|"></h1><span class="actions"><button type="button" class="btn" data-print>Print bill</button><a class="btn primary" th:href="@{/sales/new}">Next sale</a></span></div>
   <section class="card receipt">
     <h2 th:text="${shopName}"></h2>
-    <p class="muted"><span th:text="|${sale.number}, ${#temporals.format(sale.saleDate, 'd MMM yyyy')}|"></span><span th:if="${sale.soldBy}" th:text="|, sold by ${sale.soldBy}|"></span> <span class="tag bad" th:if="${sale.voided}">Cancelled</span></p>
+    <p class="muted"><span th:text="|${sale.number}, ${#temporals.format(sale.saleDate, 'd MMM yyyy')}|"></span><span th:if="${sale.soldBy}" th:text="|, sold by ${sale.soldBy}|"></span> <span class="tag bad" th:if="${sale.voided}" th:text="|Cancelled${sale.cancelledBy == null ? '' : ' by ' + sale.cancelledBy}|"></span></p>
     <p th:if="${sale.customerName != null or sale.customerPhone != null}" th:text="|${sale.customerName ?: ''} ${sale.customerPhone ?: ''}|"></p>
     <div class="scroll"><table>
       <thead><tr><th>Product</th><th class="n">Quantity</th><th class="n">Price</th><th class="n">Amount</th></tr></thead>

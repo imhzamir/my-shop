@@ -3,13 +3,13 @@
 <body>
 <main>
   <h1>Categories</h1>
-  <details class="reveal" th:open="${error != null}"><summary class="btn primary">Add category</summary>
+  <details class="reveal" th:open="${name != null}"><summary class="btn primary">Add category</summary>
   <form class="card form" method="post" th:action="@{/categories}">
     <div class="row">
-      <label>Name <input name="name" required maxlength="80" th:value="${name}" placeholder="Rice and grains"></label>
-      <label>Code <input name="code" required minlength="2" maxlength="5" pattern="[A-Za-z0-9]{2,5}" title="2 to 5 English letters or digits" th:value="${code}" placeholder="RICE"></label>
+      <label>Name <input id="category-name" name="name" required maxlength="80" th:value="${name}" placeholder="Batik 3 pc"></label>
+      <label>Code (automatic) <input id="category-code" readonly tabindex="-1" placeholder="BATIK3PC"></label>
     </div>
-    <small>Products in this category get codes like RICE-00001. The code cannot be changed later.</small>
+    <small>The code is made from the name. Products in this category get codes like BATIK3PC-00001.</small>
     <div class="actions"><button class="btn primary">Add category</button></div>
   </form>
   </details>

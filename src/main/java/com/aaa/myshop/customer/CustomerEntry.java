@@ -26,6 +26,7 @@ public class CustomerEntry {
     private BigDecimal amount;
     private String note;
     private String enteredBy;
+    private String cancelledBy;
     private boolean voided;
     private LocalDateTime createdAt;
 
@@ -43,7 +44,8 @@ public class CustomerEntry {
         this.createdAt = createdAt;
     }
 
-    void markVoided() {
+    void markVoided(String by) {
+        cancelledBy = by;
         voided = true;
     }
 

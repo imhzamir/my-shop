@@ -30,6 +30,7 @@ public class Sale {
     private BigDecimal costTotal = BigDecimal.ZERO;
     /** User name of whoever entered the sale; null for sales made before accounts existed. */
     private String soldBy;
+    private String cancelledBy;
     private boolean voided;
     private LocalDateTime createdAt;
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL)
@@ -64,7 +65,8 @@ public class Sale {
         }
     }
 
-    void markVoided() {
+    void markVoided(String by) {
+        cancelledBy = by;
         voided = true;
     }
 
@@ -83,6 +85,7 @@ public class Sale {
     public BigDecimal getTotal() { return total; }
     public BigDecimal getCostTotal() { return costTotal; }
     public String getSoldBy() { return soldBy; }
+    public String getCancelledBy() { return cancelledBy; }
     public boolean isVoided() { return voided; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<SaleItem> getItems() { return items; }

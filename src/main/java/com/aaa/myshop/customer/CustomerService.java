@@ -137,7 +137,7 @@ public class CustomerService {
         if (entry.isVoided()) {
             throw new BusinessException("This entry is already cancelled.");
         }
-        entry.markVoided();
+        entry.markVoided(CurrentUser.name());
     }
 
     @Transactional(readOnly = true)

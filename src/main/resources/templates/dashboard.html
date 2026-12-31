@@ -54,13 +54,13 @@
         <tfoot><tr><td colspan="2">Total</td><td class="n" th:text="${@bdt.money(decisions.slowValue)}"></td></tr></tfoot>
       </table></div></div></details></li>
         <li id="price" th:unless="${decisions.lowMargin.empty}" th:with="l=${decisions.lowMargin}"><details><summary><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-price}"/></svg></span>
-          <div><b th:text="|${l.size()} ${l.size() == 1 ? 'price leaves' : 'prices leave'} less than ${shop.lowMarginPercent}% margin|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
+          <div><b th:text="|${l.size()} ${l.size() == 1 ? 'product has' : 'products have'} a price that leaves less than ${shop.lowMarginPercent}% margin|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
           <span class="go"><svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></span></summary>
-          <div class="detail" th:with="list=${decisions.lowMargin}"><p class="muted">Margin is what the sale price leaves over your average cost.</p>
+          <div class="detail" th:with="list=${decisions.lowMargin}"><p class="muted">Margin is what the sale price of a batch leaves over its own cost. Each product shows its worst batch in stock.</p>
           <div class="scroll"><table>
         <thead><tr><th>Product</th><th class="n">Cost</th><th class="n">Price</th><th class="n">Margin</th></tr></thead>
         <tbody><tr th:each="x : ${list}">
-          <td><a th:href="@{/products/{c}/edit(c=${x.code})}" th:text="${x.name}"></a></td>
+          <td><a th:href="@{/products/{c}(c=${x.code})}" th:text="${x.name}"></a><br><span class="muted" th:text="|batch ${x.batch}|"></span></td>
           <td class="n" th:text="${@bdt.money(x.cost)}"></td><td class="n" th:text="${@bdt.money(x.price)}"></td>
           <td class="n"><span class="tag" th:classappend="${x.loss ? 'bad' : 'warn'}" th:text="|${x.loss ? '● Loss' : '▲'} ${x.margin}%|"></span></td></tr></tbody>
       </table></div></div></details></li>

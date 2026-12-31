@@ -1,10 +1,12 @@
 package com.aaa.myshop.sale;
 
 import com.aaa.myshop.common.*;
-import com.aaa.myshop.stock.*;
+import com.aaa.myshop.config.ShopProperties;
 import com.aaa.myshop.customer.CustomerService;
-import com.aaa.myshop.product.ProductRepository;
+import com.aaa.myshop.product.*;
+import com.aaa.myshop.stock.*;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.*;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,19 +17,24 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 @RequestMapping("/sales")
 class SaleController {
+    private static final int MAX_FOUND = 30;
     private final SaleService service;
     private final SaleRepository sales;
     private final ProductRepository products;
     private final CustomerService customers;
     private final BatchRepository batches;
+    private final CatalogService catalog;
+    private final ShopProperties shop;
 
     SaleController(SaleService service, SaleRepository sales, ProductRepository products,
-                   CustomerService customers, BatchRepository batches) {
+                   CustomerService customers, BatchRepository batches, CatalogService catalog, ShopProperties shop) {
         this.service = service;
         this.sales = sales;
         this.products = products;
         this.customers = customers;
         this.batches = batches;
+        this.catalog = catalog;
+        this.shop = shop;
     }
 
     @GetMapping
@@ -43,10 +50,26 @@ class SaleController {
         return render(form, null, model);
     }
 
+    /** The sale form asks for products as someone types or scans, so it never has to hold the whole shop. */
+    @GetMapping("/products")
+    String products(@RequestParam(defaultValue = "") String q, Model model) {
+        addProducts(catalog.find(q, MAX_FOUND), model);
+        return "parts :: found-products";
+    }
+
+    @GetMapping("/customers")
+    String customers(@RequestParam(defaultValue = "") String q, Model model) {
+        String find = q.strip().toLowerCase(Locale.ROOT);
+        model.addAttribute("customers", find.isEmpty() ? List.of() : customers.accounts().stream()
+                .filter(a -> a.getLabel().toLowerCase(Locale.ROOT).contains(find)).limit(MAX_FOUND).toList());
+        return "parts :: customers";
+    }
+
     @PostMapping
     String create(TradeForm form, BindingResult binding, HttpServletRequest request,
                   Model model, RedirectAttributes flash) {
-        if (!request.isUserInRole("ADMIN")) {
+        boolean admin = request.isUserInRole("ADMIN");
+        if (!admin) {
             form.setDate(null); // staff sales always count for today
         }
         if (binding.hasErrors()) {
@@ -55,7 +78,8 @@ class SaleController {
         try {
             Sale s = service.create(form.getDate(),
                     new SaleService.Buyer(form.getCustomerId(), form.getParty(), form.getPhone()),
-                    form.getDiscount(), form.getReceived(), request.getRemoteUser(), form.toLines());
+                    form.getDiscount(), form.getReceived(), request.getRemoteUser(), form.toLines(),
+                    admin ? null : shop.staffMaxDiscountPercent());
             flash.addFlashAttribute("message", s.getNumber() + " saved and stock updated.");
             return "redirect:/sales/" + s.getId();
         } catch (BusinessException e) {
@@ -87,9 +111,16 @@ class SaleController {
     private String render(TradeForm form, String error, Model model) {
         model.addAttribute("form", form);
         model.addAttribute("error", error);
-        model.addAttribute("products", products.findActive());
-        model.addAttribute("batches", batches.findAllOpen());
-        model.addAttribute("customers", customers.accounts());
+        // Only what the form already has on it; the rest is looked up.
+        List<String> codes = form.toLines().stream().map(l -> StockService.Ref.of(l.code()).product()).toList();
+        addProducts(codes.isEmpty() ? List.of() : products.findActiveByCodes(codes), model);
+        model.addAttribute("customers", form.getCustomerId() == null ? List.of()
+                : customers.accounts().stream().filter(a -> a.id().equals(form.getCustomerId())).toList());
         return "sale-form";
+    }
+
+    private void addProducts(List<Product> found, Model model) {
+        model.addAttribute("products", found);
+        model.addAttribute("batches", found.isEmpty() ? List.of() : batches.findOpenOf(found.stream().map(Product::getId).toList()));
     }
 }

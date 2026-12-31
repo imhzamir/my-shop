@@ -58,7 +58,8 @@ public class AnalyticsService {
                             LocalDate lastSale) {
     }
 
-    public record LowMargin(String code, String name, BigDecimal cost, BigDecimal price, BigDecimal margin) {
+    /** The batch in stock with the lowest margin of one product; code is the product's. */
+    public record LowMargin(String code, String batch, String name, BigDecimal cost, BigDecimal price, BigDecimal margin) {
         public boolean isLoss() { return price.compareTo(cost) < 0; }
     }
 
@@ -81,7 +82,7 @@ public class AnalyticsService {
                         select (select count(*) from sale where not voided and sale_date between :from and :to),
                                (select coalesce(sum(total), 0) from sale where not voided and sale_date between :from and :to),
                                (select coalesce(sum(cost_total), 0) from sale where not voided and sale_date between :from and :to),
-                               (select coalesce(sum(amount), 0) from expense where expense_date between :from and :to),
+                               (select coalesce(sum(amount), 0) from expense where not voided and expense_date between :from and :to),
                                (select coalesce(-sum(amount), 0) from stock_movement
                                  where type = 'ADJUSTMENT' and movement_date between :from and :to)""")
                 .param("from", p.from()).param("to", p.to())
@@ -99,7 +100,7 @@ public class AnalyticsService {
                             select sale_date as d, total as revenue, total - cost_total as profit from sale
                              where not voided and sale_date between :from and :to
                             union all
-                            select expense_date, 0, -amount from expense where expense_date between :from and :to
+                            select expense_date, 0, -amount from expense where not voided and expense_date between :from and :to
                             union all
                             select movement_date, 0, amount from stock_movement
                              where type = 'ADJUSTMENT' and movement_date between :from and :to
@@ -201,10 +202,9 @@ public class AnalyticsService {
         LocalDate today = LocalDate.now(clock);
         List<Reorder> reorder = new ArrayList<>();
         List<SlowStock> slow = new ArrayList<>();
-        List<LowMargin> lowMargin = new ArrayList<>();
         int[] health = new int[4]; // healthy, low, slow, out
         jdbc.sql("""
-                        select p.code, p.name, p.unit, p.stock_qty, p.reorder_level, p.avg_cost, p.sale_price,
+                        select p.code, p.name, p.unit, p.stock_qty, p.reorder_level, p.avg_cost,
                                coalesce(s.recent, 0) as recent, s.first_sale, s.last_sale, m.first_in
                           from product p
                           left join (select i.product_id, min(s.sale_date) as first_sale, max(s.sale_date) as last_sale,
@@ -222,7 +222,6 @@ public class AnalyticsService {
                     BigDecimal stock = rs.getBigDecimal("stock_qty");
                     BigDecimal level = rs.getBigDecimal("reorder_level");
                     BigDecimal cost = rs.getBigDecimal("avg_cost");
-                    BigDecimal price = rs.getBigDecimal("sale_price");
                     BigDecimal recent = rs.getBigDecimal("recent");
                     LocalDate firstSale = rs.getObject("first_sale", LocalDate.class);
                     LocalDate lastSale = rs.getObject("last_sale", LocalDate.class);
@@ -251,18 +250,30 @@ public class AnalyticsService {
                         slow.add(new SlowStock(code, name, unit, stock,
                                 stock.multiply(cost).setScale(2, RoundingMode.HALF_UP), lastSale));
                     }
-
-                    BigDecimal margin = percent(price.subtract(cost), price);
-                    if (cost.signum() > 0 && (price.signum() == 0
-                            || margin.compareTo(BigDecimal.valueOf(shop.lowMarginPercent())) < 0)) {
-                        lowMargin.add(new LowMargin(code, name, cost, price, margin));
-                    }
                 });
         reorder.sort(Comparator.comparing(Reorder::daysLeft, Comparator.nullsLast(Comparator.naturalOrder())));
         slow.sort(Comparator.comparing(SlowStock::value).reversed());
-        lowMargin.sort(Comparator.comparing(LowMargin::margin));
-        return new Decisions(reorder, slow, lowMargin,
+        return new Decisions(reorder, slow, lowMargin(),
                 new StockHealth(health[0], health[1], health[2], health[3]));
+    }
+
+    /** Batches have their own costs and prices, so each is compared with its own. */
+    private List<LowMargin> lowMargin() {
+        Map<String, LowMargin> worst = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select p.code, p.name, b.batch_no, b.unit_cost, coalesce(b.sale_price, p.sale_price) as price
+                          from batch b join product p on p.id = b.product_id
+                         where p.active and b.stock_qty > 0 and b.unit_cost > 0 order by p.name, p.id, b.batch_no""")
+                .query(rs -> {
+                    BigDecimal cost = rs.getBigDecimal("unit_cost");
+                    BigDecimal price = rs.getBigDecimal("price");
+                    BigDecimal margin = percent(price.subtract(cost), price);
+                    if (price.signum() == 0 || margin.compareTo(BigDecimal.valueOf(shop.lowMarginPercent())) < 0) {
+                        worst.merge(rs.getString("code"), new LowMargin(rs.getString("code"), "%02d".formatted(rs.getInt("batch_no")),
+                                rs.getString("name"), cost, price, margin), (a, b) -> b.margin().compareTo(a.margin()) < 0 ? b : a);
+                    }
+                });
+        return worst.values().stream().sorted(Comparator.comparing(LowMargin::margin)).toList();
     }
 
     static BigDecimal percent(BigDecimal part, BigDecimal whole) {

@@ -31,6 +31,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("select p from Product p join fetch p.category where p.active = true order by p.name, p.id")
     List<Product> findActive();
 
+    @Query("select p from Product p join fetch p.category where p.active = true and p.code in :codes")
+    List<Product> findActiveByCodes(Collection<String> codes);
+
+    /** word must be in lower case. */
+    @Query("""
+            select p from Product p join fetch p.category
+            where p.active = true and locate(:word, lower(concat(p.name, ' ', p.code))) > 0 order by p.name, p.id""")
+    List<Product> findActiveContaining(String word);
+
     @Query("select p from Product p join fetch p.category where p.code = :code")
     Optional<Product> findByCode(String code);
 

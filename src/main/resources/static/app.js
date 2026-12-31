@@ -54,6 +54,21 @@ if (newSizes) {
   count();
 }
 
+// Adding a category: show the code its name will get. CatalogService.codeFrom makes the real one.
+const categoryName = document.getElementById('category-name');
+if (categoryName) {
+  const taken = new Set([...document.querySelectorAll('td.code')].map(td => td.textContent.trim()));
+  const show = () => {
+    const plain = categoryName.value.normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const base = plain.length < 2 ? 'CAT' : plain.slice(0, 8);
+    let code = base;
+    for (let n = 2; taken.has(code); n++) code = base.slice(0, 8 - String(n).length) + n;
+    document.getElementById('category-code').value = categoryName.value.trim() ? code : '';
+  };
+  categoryName.addEventListener('input', show);
+  show();
+}
+
 // A field that needs fixing may be inside a closed section.
 document.addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
 // Save appears beside a price only once it is changed.
@@ -71,17 +86,40 @@ function startTrade(form) {
   const isSale = form.dataset.trade === 'sale';
   const $ = id => document.getElementById(id);
   const scan = $('scan'), body = document.querySelector('#lines tbody'), template = $('line');
-  const catalog = new Map([...document.querySelectorAll('#catalog option')].map(o => [o.value, { code: o.value, ...o.dataset }]));
-  const batches = new Map(), rows = [], batchCode = /^(.+-\d{5,})-\d{2,}$/;
-  const firstSeen = new Set();
-  document.querySelectorAll('#batches li').forEach(li => {
-    const product = catalog.get(li.dataset.product), { code, stock, price, cost } = li.dataset;
-    batches.set(code, { ...product, code, stock, price, cost });
-    // Without a batch number the oldest batch is sold, so its price is the one to suggest.
-    if (!firstSeen.has(product.code)) { firstSeen.add(product.code); product.price = price; }
-  });
+  const catalog = new Map(), batches = new Map(), rows = [], batchCode = /^(.+-\d{5,})-\d{2,}$/;
+  function read(root) {
+    const firstSeen = new Set();
+    root.querySelectorAll('#catalog option').forEach(o => {
+      catalog.set(o.value, { code: o.value, ...o.dataset });
+      for (const code of batches.keys()) if (code.startsWith(`${o.value}-`)) batches.delete(code); // may be sold out by now
+    });
+    root.querySelectorAll('#batches li').forEach(li => {
+      const product = catalog.get(li.dataset.product), { code, stock, price, cost } = li.dataset;
+      batches.set(code, { ...product, code, stock, price, cost });
+      // Without a batch number the oldest batch is sold, so its price is the one to suggest.
+      if (!firstSeen.has(product.code)) { firstSeen.add(product.code); product.price = price; }
+    });
+  }
+  read(document);
 
-  const fmtQty = v => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 3 });
+  // A sale looks products and customers up on the server, because the whole shop would make the page slow.
+  async function ask(url, q) {
+    const response = await fetch(`${url}?q=${encodeURIComponent(q)}`);
+    if (!response.ok || response.redirected) throw new Error('lookup failed');
+    return new DOMParser().parseFromString(await response.text(), 'text/html');
+  }
+  const fill = (id, page) => $(id).replaceChildren(...page.querySelectorAll(`#${id} option`));
+  // Looks up a moment after the last key; an answer to older text is dropped.
+  function whileTyping(input, look) {
+    let timer, latest = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const turn = ++latest;
+      timer = setTimeout(() => look(input.value.trim(), () => turn === latest).catch(() => {}), 150);
+    });
+  }
+
+  const fmtQty = v => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
   function find(text) {
     const t = text.trim().toLowerCase();
@@ -102,7 +140,7 @@ function startTrade(form) {
   function add(product, qty, price, sale, fixed, profit) {
     const existing = rows.find(r => r.product.code === product.code);
     if (existing) {
-      existing.qty.value = +(Number(existing.qty.value || 0) + Number(qty ?? 1)).toFixed(3);
+      existing.qty.value = Number(existing.qty.value || 0) + Number(qty ?? 1);
       return update();
     }
     const part = template.content.cloneNode(true);
@@ -182,6 +220,13 @@ function startTrade(form) {
   }
 
   // A customer picked from the list is sent by id; any other text is a new or walk-in customer.
+  async function findCustomer(text, current = () => true) {
+    const page = await ask(form.dataset.customers, text);
+    if (!current()) return;
+    fill('customers', page);
+    matchCustomer();
+    update();
+  }
   function matchCustomer() {
     const option = [...document.querySelectorAll('#customers option')].find(o => o.value === $('customer').value.trim());
     $('customer-id').value = option ? option.dataset.id : '';
@@ -192,17 +237,30 @@ function startTrade(form) {
     $('customer-due').textContent = !option ? '' : owes > 0 ? `Already owes ${taka(owes)}` : owes < 0 ? `Has ${taka(-owes)} in advance` : 'Has no due';
   }
 
+  // Scans are handled one after another, and the box is emptied at once, so a fast second scan is never mixed into the first.
+  let scans = Promise.resolve(), waiting = 0;
   function submitScan() {
-    const found = find(scan.value);
-    if (found === null) return;
-    if (found === 'sold out') {
-      $('scan-error').textContent = `Batch ${scan.value.trim().toUpperCase()} has nothing left in stock. Check the label, or scan the product's code.`;
-      return scan.select();
-    }
-    const ok = typeof found === 'object';
-    $('scan-error').textContent = ok ? '' : found ? `${found} products match "${scan.value}". Type more of the name.` : `No product matches "${scan.value}".`;
-    if (ok) { add(found); scan.value = ''; } else scan.select();
+    const text = scan.value.trim();
     scan.focus();
+    if (!text) return;
+    scan.value = '';
+    waiting++;
+    scans = scans.then(() => addScanned(text)).finally(() => { waiting--; });
+  }
+
+  async function addScanned(text) {
+    let problem = '';
+    try {
+      if (isSale) read(await ask(form.dataset.products, text));
+      const found = find(text);
+      if (found === 'sold out') problem = `Batch ${text.toUpperCase()} has nothing left in stock. Check the label, or scan the product's code.`;
+      else if (typeof found === 'object') add(found);
+      else problem = found ? `${found >= 30 ? '30 or more' : found} products match "${text}". Type more of the name.` : `No product matches "${text}".`;
+    } catch {
+      problem = `Could not look up "${text}". Check that the shop app is running and that you are logged in, then try again.`;
+    }
+    $('scan-error').textContent = problem;
+    if (problem && !scan.value) { scan.value = text; scan.select(); }
   }
 
   // A QR scanner types the code and presses Enter; that must add a line, not save the form.
@@ -220,6 +278,7 @@ function startTrade(form) {
     match();
   }
   $('add').addEventListener('click', submitScan);
+  if (isSale) whileTyping(scan, async (text, current) => { const page = await ask(form.dataset.products, text); if (current()) { read(page); fill('catalog', page); } });
   $('discount')?.addEventListener('input', update);
   $('cash')?.addEventListener('input', update);
   $('all-credit')?.addEventListener('click', () => { $('cash').value = 0; update(); $('customer').focus(); });
@@ -227,9 +286,23 @@ function startTrade(form) {
     const picked = [...document.querySelectorAll('#customers option')].find(o => o.dataset.id === $('customer-id').value);
     if (picked) $('customer').value = picked.value;
     $('customer').addEventListener('input', () => { matchCustomer(); update(); });
+    whileTyping($('customer'), findCustomer);
     matchCustomer();
   }
+  let customerChecked = null;
   form.addEventListener('submit', e => {
+    // Finish the last scan, and find a customer typed too fast for the list, before anything is sent.
+    const customer = $('customer')?.value.trim();
+    if (waiting || (customer && !$('customer-id').value && customerChecked !== customer)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const scanning = waiting > 0;
+      scans.then(() => customer && findCustomer(customer)).then(() => {
+        customerChecked = customer;
+        if (!scanning || !$('scan-error').textContent) form.requestSubmit();
+      }).catch(() => { $('scan-error').textContent = 'Could not reach the shop app, so nothing was saved. Check that it is running and that you are logged in, then save again.'; });
+      return;
+    }
     if (!rows.length) {
       e.preventDefault();
       e.stopImmediatePropagation();

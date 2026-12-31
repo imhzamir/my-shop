@@ -1,5 +1,6 @@
 package com.aaa.myshop.stock;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
@@ -13,6 +14,9 @@ public interface BatchRepository extends JpaRepository<Batch, Long> {
             select b from Batch b join fetch b.product p where p.active = true and b.stockQty > 0
             order by p.name, p.id, b.receivedDate, b.batchNo""")
     List<Batch> findAllOpen();
+
+    @Query("select b from Batch b join fetch b.product p where p.id in :productIds and b.stockQty > 0 order by p.id, b.receivedDate, b.batchNo")
+    List<Batch> findOpenOf(Collection<Long> productIds);
 
     @Query("select b from Batch b join fetch b.product p where p.code = :productCode and b.batchNo = :batchNo and b.voided = false")
     Optional<Batch> find(String productCode, int batchNo);

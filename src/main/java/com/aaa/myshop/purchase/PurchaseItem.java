@@ -15,7 +15,7 @@ public class PurchaseItem {
     private Purchase purchase;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Product product;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal quantity;
     /** The buying price, without the fixed cost. */
     @Column(precision = 14, scale = 2)

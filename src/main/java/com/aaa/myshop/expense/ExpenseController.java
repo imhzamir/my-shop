@@ -36,7 +36,7 @@ class ExpenseController {
                RedirectAttributes flash) {
         try {
             expenses.save(new Expense(Check.notFuture(date, LocalDate.now(clock)), Check.required(type, "Type", 40),
-                    Check.positive(amount, "Amount", 2), Check.optional(note, "Note", 250)));
+                    Check.positive(amount, "Amount", 2), Check.optional(note, "Note", 250), CurrentUser.name()));
             flash.addFlashAttribute("message", "Expense saved.");
         } catch (BusinessException e) {
             flash.addFlashAttribute("error", e.getMessage());
@@ -47,10 +47,14 @@ class ExpenseController {
         return "redirect:/expenses";
     }
 
-    @PostMapping("/{id}/delete")
-    String delete(@PathVariable Long id, RedirectAttributes flash) {
-        expenses.deleteById(id);
-        flash.addFlashAttribute("message", "Expense deleted.");
+    @PostMapping("/{id}/cancel")
+    String cancel(@PathVariable Long id, RedirectAttributes flash) {
+        Expense expense = expenses.findById(id).orElseThrow(() -> new NotFoundException("Expense"));
+        if (!expense.isVoided()) { // a second click must not replace the name of who cancelled it
+            expense.markVoided(CurrentUser.name());
+            expenses.save(expense);
+        }
+        flash.addFlashAttribute("message", "Expense cancelled.");
         return "redirect:/expenses";
     }
 }

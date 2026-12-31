@@ -44,11 +44,16 @@
 <!-- Batches that can be sold, oldest first, so a scanned label finds its own batch and price. -->
 <ul th:fragment="batches" hidden id="batches"><li th:each="b : ${batches}" th:data-code="${b.code}" th:data-product="${b.product.code}" th:data-stock="${b.stockQty}" th:data-price="${b.price}" th:data-cost="${admin ? b.unitCost : null}"></li></ul>
 
+<!-- Answers to what is typed or scanned on the sale form. -->
+<div th:fragment="found-products"><datalist th:replace="~{parts :: catalog(false)}"></datalist><ul th:replace="~{parts :: batches}"></ul></div>
+
+<datalist th:fragment="customers" id="customers"><option th:each="c : ${customers}" th:value="${c.label}" th:data-id="${c.id}" th:data-balance="${c.balance}"></option></datalist>
+
 <section th:fragment="lines(priceLabel, buying)" class="card">
   <div class="scan">
     <label for="scan">Scan QR code, or type a code or name</label>
     <div class="row">
-      <input id="scan" list="catalog" autocomplete="off" autofocus placeholder="RICE-00001">
+      <input id="scan" list="catalog" autocomplete="off" autofocus placeholder="BATIK3PC-00001">
       <button type="button" class="btn" id="add">Add</button>
     </div>
     <p id="scan-error" class="field-error" role="alert"></p>
@@ -65,7 +70,7 @@
     <tr>
       <td><strong class="name"></strong><br><span class="muted code"></span><span class="muted cost-note" th:if="${buying}"></span><input type="hidden" class="code-in"></td>
       <td class="n stock"></td>
-      <td class="n"><input class="qty" type="number" min="0.001" step="0.001" required aria-label="Quantity"></td>
+      <td class="n"><input class="qty" type="number" min="1" step="1" inputmode="numeric" required aria-label="Quantity"></td>
       <td class="n"><input class="price" type="number" min="0" step="0.01" required aria-label="Price"></td>
       <td class="n fixed-cell" th:if="${buying}"><input class="fixed" type="number" min="0" step="0.01" aria-label="Fixed cost per item"></td>
       <td class="n profit-cell" th:if="${buying}"><input class="profit" type="number" step="any" aria-label="Profit percent"></td>

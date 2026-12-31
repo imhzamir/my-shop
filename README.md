@@ -16,7 +16,7 @@ docker compose up -d --wait
 ```
 
 Open <http://localhost:8090> and log in as `admin` with your `SHOP_PASSWORD`. It is needed only on the first start,
-which creates that admin; if it is empty, the password is `12345`. After that, change it in the app.
+which creates that admin; if it is empty, a random password is made and shown once in the log. After that, change it in the app.
 
 To look around with four months of sample data (in memory, no database needed, separate from your own data):
 
@@ -39,6 +39,13 @@ The demo also has a staff login: `staff` / `staff-demo`.
 
 Add people under **Users**. Changing a user's type, login or password logs them out at once.
 
+After 5 wrong passwords, that computer has to wait 15 minutes before trying the same user again.
+
+Staff cannot sell a bill for less than its usual prices minus 10% (`staff-max-discount-percent` in
+`src/main/resources/application.yaml`). An admin can sell at any price.
+
+Purchases, sales, adjustments, expenses and cancellations keep the user name of whoever entered or cancelled them.
+
 Lost the admin password? Start once with `SHOP_RESET_PASSWORD=true SHOP_PASSWORD="new-password" ./mvnw spring-boot:run`, then start normally.
 
 Settings go in `.env` or in environment variables, which win over `.env`.
@@ -46,9 +53,10 @@ Settings go in `.env` or in environment variables, which win over `.env`.
 | Variable | Default | |
 |---|---|---|
 | `SHOP_NAME` | My Shop | Shown on pages and bills |
-| `SHOP_USER`, `SHOP_PASSWORD` | admin, 12345 | First admin, used on the first start only |
+| `SHOP_USER`, `SHOP_PASSWORD` | admin, random | First admin, used on the first start only |
 | `SHOP_RESET_PASSWORD` | false | `true` gives that admin the password above |
 | `SHOP_PORT` | 8090 | |
+| `SHOP_ADDRESS` | | `127.0.0.1` lets only this computer connect. Empty = any computer on your network |
 | `DB_PASSWORD` | | Database password |
 | `DB_HOST`, `DB_PORT` | localhost, 5433 | For a PostgreSQL of your own |
 | `DB_NAME`, `DB_USER` | myshop, myshop | For a PostgreSQL of your own |
@@ -58,8 +66,8 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
 
 ## First steps
 
-1. **Products > Categories**: add a category with a short code, such as `RICE`.
-2. **Products > Add product**: it gets the next code in its category, such as `RICE-00001`. Codes never change.
+1. **Products > Categories**: add a category. Its code is made from the name: Batik 3 pc gets `BATIK3PC`.
+2. **Products > Add product**: it gets the next code in its category, such as `BATIK3PC-00001`, or `BATIK3PC-ISLA-00001` with a supplier. Codes never change.
 3. **Purchases > New purchase**: enter what you buy. For goods already on the shelf, use the supplier "Opening stock".
 4. **Labels**: print QR labels on A4 or on a 50 × 30 mm label printer.
 5. **New sale**: scan the label with a USB or Bluetooth scanner (it types the code and presses Enter), or type a name.
@@ -77,6 +85,8 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
   oldest batch first. The cost is on the label only as a secret code.
 - **Batches** lists what is still on the shelf, longest in the shop first. A product's page shows what each batch earned.
 - Stock from before batches existed is batch 01, at its average cost.
+- **Quantities are whole numbers everywhere.** To sell part of a kilo, use a smaller unit such as `g` and set the
+  prices per that unit.
 
 ## Prices
 
@@ -107,6 +117,7 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
 - Each sale costs what **the batch it came from** cost, and keeps that cost. The average cost shown is of the goods still in stock.
 - Gross profit = sales after discounts − cost of the goods sold.
 - Net profit = gross profit − expenses − stock damaged or lost.
+- Cancelled expenses stay in the list, but leave all reports.
 - Cancelled sales leave all reports and their goods return to stock. A purchase can be cancelled until its goods move.
 - Back-dated sales count on the date you give, but use the batches in stock at the time of entry.
 
@@ -153,7 +164,7 @@ docker compose exec -T db pg_restore -U myshop -d myshop --clean --if-exists --s
 
 Liquibase creates and upgrades the schema at startup; Hibernate only validates it. Changesets are in
 `src/main/resources/db/changelog/changes/` and run in file name order. To change the schema, add a new file such as
-`004-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
+`016-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
 
 ## Test
 

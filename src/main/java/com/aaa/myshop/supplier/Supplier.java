@@ -10,6 +10,8 @@ public class Supplier {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
+    /** Printed in product codes, so it never changes. Null until first needed for suppliers from before codes. */
+    private String code;
     private String contactPerson;
     private String phone;
     private String address;
@@ -31,8 +33,13 @@ public class Supplier {
         this.note = note;
     }
 
+    void setCode(String code) {
+        this.code = code;
+    }
+
     public Long getId() { return id; }
     public String getName() { return name; }
+    public String getCode() { return code; }
     public String getContactPerson() { return contactPerson; }
     public String getPhone() { return phone; }
     public String getAddress() { return address; }

@@ -16,6 +16,8 @@ public class Product {
     private Long id;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Category category;
+    /** Who it was first bought from, as in its code; null if not given. Each batch has its own supplier. */
+    private Long supplierId;
     private String code;
     /** The full name shown everywhere: design, brand, colour and size. */
     private String name;
@@ -37,9 +39,9 @@ public class Product {
     /** This product's own profit margin; null for the shop's usual one. */
     @Column(precision = 6, scale = 2)
     private BigDecimal profitPercent;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal reorderLevel;
-    @Column(precision = 14, scale = 3)
+    @Column(precision = 14, scale = 0)
     private BigDecimal stockQty = BigDecimal.ZERO;
     @Column(precision = 16, scale = 4)
     private BigDecimal avgCost = BigDecimal.ZERO;
@@ -48,8 +50,9 @@ public class Product {
     protected Product() {
     }
 
-    Product(Category category, String code) {
+    Product(Category category, String code, Long supplierId) {
         this.category = category;
+        this.supplierId = supplierId;
         this.code = code;
     }
 
@@ -100,6 +103,7 @@ public class Product {
     public BigDecimal getProfitPercent() { return profitPercent; }
     public Long getId() { return id; }
     public Category getCategory() { return category; }
+    public Long getSupplierId() { return supplierId; }
     public String getCode() { return code; }
     public String getName() { return name; }
     public String getDesign() { return design; }

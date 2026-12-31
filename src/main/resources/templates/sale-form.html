@@ -5,7 +5,7 @@
   <h1>New sale</h1>
   <datalist th:replace="~{parts :: catalog(false)}"></datalist>
   <ul th:replace="~{parts :: batches}"></ul>
-  <form method="post" th:action="@{/sales}" class="trade" data-trade="sale">
+  <form method="post" th:action="@{/sales}" class="trade" data-trade="sale" th:data-products="@{/sales/products}" th:data-customers="@{/sales/customers}">
     <section th:replace="~{parts :: lines('Price (৳)', false)}"></section>
     <aside class="card form">
       <dl class="totals"><div class="grand"><dt>To pay</dt><dd id="total">৳0.00</dd></div><div class="muted" id="before-discount" hidden><dt>Before discount</dt><dd id="subtotal">৳0.00</dd></div></dl>
@@ -17,7 +17,7 @@
       <input type="hidden" id="customer-id" name="customerId" th:value="${form.customerId}">
       <p id="customer-due" class="muted" aria-live="polite" hidden></p>
       <label id="phone-row">Phone (optional) <input id="phone" name="phone" maxlength="30" inputmode="tel" th:value="${form.phone}"></label>
-      <datalist id="customers"><option th:each="c : ${customers}" th:value="${c.label}" th:data-id="${c.id}" th:data-balance="${c.balance}"></option></datalist>
+      <datalist th:replace="~{parts :: customers}"></datalist>
       <details class="reveal" th:if="${admin}" th:open="${form.date != null and form.date != today}"><summary class="link">Sold on another day?</summary>
         <label>Date <input name="date" type="date" required th:max="${today}" th:value="${form.date ?: today}"></label></details>
       <button class="btn primary big">Save sale</button>

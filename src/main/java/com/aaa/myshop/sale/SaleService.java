@@ -43,6 +43,12 @@ public class SaleService {
     /** received: money handed over, null for the full amount. What is missing goes on the buyer's account. */
     public Sale create(LocalDate date, Buyer buyer, BigDecimal discount, BigDecimal received, String soldBy,
                        List<Line> lines) {
+        return create(date, buyer, discount, received, soldBy, lines, null);
+    }
+
+    /** maxDiscountPercent: how far the whole bill may go below the usual prices; null for no limit. */
+    public Sale create(LocalDate date, Buyer buyer, BigDecimal discount, BigDecimal received, String soldBy,
+                       List<Line> lines, Integer maxDiscountPercent) {
         LocalDate day = Check.notFuture(date, LocalDate.now(clock));
         BigDecimal off = discount == null ? BigDecimal.ZERO.setScale(2) : Check.notNegative(discount, "Discount", 2);
         if (received != null) {
@@ -57,12 +63,22 @@ public class SaleService {
             if (!product.isActive()) {
                 throw new BusinessException(name + " is not active, so it cannot be sold.");
             }
-            Check.positive(line.quantity(), "Quantity of " + name, 3);
+            Check.quantity(line.quantity(), "Quantity of " + name);
             Check.notNegative(line.price(), "Price of " + name, 2);
             subtotal = subtotal.add(amount(line));
         }
         if (off.compareTo(subtotal) > 0) {
             throw new BusinessException("The discount is more than the bill.");
+        }
+        if (maxDiscountPercent != null) {
+            BigDecimal usual = lines.stream().map(l -> l.quantity().multiply(stock.usualPrice(locked.get(l.code()), l.code())))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal lowest = usual.multiply(BigDecimal.valueOf(100 - maxDiscountPercent))
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.DOWN);
+            if (subtotal.subtract(off).compareTo(lowest) < 0) {
+                throw new BusinessException("Staff can go at most %d%% below the usual price. The lowest total for this bill is %s. Ask an admin to sell it for less."
+                        .formatted(maxDiscountPercent, new Bdt().money(lowest)));
+            }
         }
 
         // Scanned batches first, so that lines without a batch use only what those leave.
@@ -131,7 +147,7 @@ public class SaleService {
             stock.record(product, MovementType.SALE_VOID, today, item.getQuantity(), item.getCostAmount(),
                     product.getStockQty(), numbers, sale.getNumber(), null);
         }
-        sale.markVoided();
+        sale.markVoided(CurrentUser.name());
     }
 
     private static BigDecimal amount(Line line) {

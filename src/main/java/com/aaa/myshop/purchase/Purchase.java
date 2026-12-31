@@ -22,6 +22,9 @@ public class Purchase {
     private String note;
     @Column(precision = 16, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
+    /** User names; null for purchases from before these were kept. */
+    private String enteredBy;
+    private String cancelledBy;
     private boolean voided;
     private LocalDateTime createdAt;
     @OneToMany(mappedBy = "purchase", cascade = CascadeType.ALL)
@@ -31,11 +34,12 @@ public class Purchase {
     protected Purchase() {
     }
 
-    Purchase(LocalDate purchaseDate, String supplier, Supplier account, String note, LocalDateTime createdAt) {
+    Purchase(LocalDate purchaseDate, String supplier, Supplier account, String note, String enteredBy, LocalDateTime createdAt) {
         this.purchaseDate = purchaseDate;
         this.supplier = account == null ? supplier : account.getName();
         this.account = account;
         this.note = note;
+        this.enteredBy = enteredBy;
         this.createdAt = createdAt;
     }
 
@@ -44,7 +48,8 @@ public class Purchase {
         total = total.add(item.getAmount());
     }
 
-    void markVoided() {
+    void markVoided(String by) {
+        cancelledBy = by;
         voided = true;
     }
 
@@ -55,6 +60,8 @@ public class Purchase {
     public Long getSupplierId() { return account == null ? null : account.getId(); }
     public String getNote() { return note; }
     public BigDecimal getTotal() { return total; }
+    public String getEnteredBy() { return enteredBy; }
+    public String getCancelledBy() { return cancelledBy; }
     public boolean isVoided() { return voided; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<PurchaseItem> getItems() { return items; }

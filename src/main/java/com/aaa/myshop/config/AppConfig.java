@@ -12,6 +12,8 @@ import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 @Configuration
@@ -25,21 +27,27 @@ public class AppConfig {
 
     /** Staff may open only what is listed here. Every other page, including any added later, is for admins. */
     @Bean
-    SecurityFilterChain security(HttpSecurity http, SessionRegistry sessions) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, SessionRegistry sessions, Clock clock) throws Exception {
+        LoginLimit limit = new LoginLimit(clock);
+        var welcome = new SavedRequestAwareAuthenticationSuccessHandler(); // goes to the page first asked for, or to "/"
         return http
+                .addFilterBefore(limit, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/login", "/app.css", "/app.js", "/theme.js", "/charts.js", "/favicon.svg", "/icons.svg",
                                 "/fonts/**").permitAll()
                         .requestMatchers("/products/new").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/", "/sales", "/sales/new", "/sales/{id}", "/products",
+                        .requestMatchers(HttpMethod.GET, "/", "/sales", "/sales/new", "/sales/products", "/sales/customers", "/sales/{id}", "/products",
                                 "/products/{code}", "/products/{code}/qr.svg", "/labels", "/account",
                                 "/customers", "/customers/{id}")
                         .hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST, "/sales", "/labels/print", "/account", "/customers/{id}/payments")
                         .hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().hasRole("ADMIN"))
-                .formLogin(f -> f.loginPage("/login").defaultSuccessUrl("/").permitAll())
+                .formLogin(f -> f.loginPage("/login").successHandler((request, response, login) -> {
+                    limit.succeeded(request);
+                    welcome.onAuthenticationSuccess(request, response, login);
+                }).permitAll())
                 .logout(l -> l.logoutSuccessUrl("/login?logout"))
                 // No limit on logins; the registry lets UserService end the sessions of a changed account.
                 .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions).expiredUrl("/login?expired"))

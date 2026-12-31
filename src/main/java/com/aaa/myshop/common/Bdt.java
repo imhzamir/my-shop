@@ -16,7 +16,7 @@ public class Bdt {
         return (v.signum() < 0 ? "-৳" : "৳") + group(plain.substring(0, dot)) + plain.substring(dot);
     }
 
-    /** Quantity without trailing zeros: 5, 2.5, 1,200. */
+    /** Quantity or percentage without trailing zeros: 5, 1,200, 12.5. */
     public String qty(BigDecimal value) {
         if (value == null || value.signum() == 0) {
             return "0";
