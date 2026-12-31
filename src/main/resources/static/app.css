@@ -279,8 +279,8 @@ td input[type=number] { width: 7.5rem; text-align: right; }
 .label-tag .look { display: flex; align-items: center; justify-content: flex-end; gap: 1mm; white-space: nowrap; }
 .label-tag .look span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .label-tag .look .size { flex: none; max-width: 100%; padding: .2mm 1.2mm; border: .35mm solid #000; border-radius: .8mm; font-size: 9pt; font-weight: 800; }
-.label-tag .price { font-size: 10pt; font-weight: 800; white-space: nowrap; }
-.label-tag .lcode { grid-column: 1 / -1; min-width: 0; font-size: 10pt; font-weight: 700; text-align: center; white-space: nowrap; } /* app.js makes a long one smaller */
+.label-tag .price { min-width: 0; font-size: 14pt; line-height: 1; font-weight: 800; white-space: nowrap; }
+.label-tag .lcode { grid-column: 1 / -1; min-width: 0; font-size: 10pt; font-weight: 700; text-align: center; white-space: nowrap; } /* app.js makes a long code or price smaller */
 
 @media (max-width: 1180px) {
   .kpis:not(.three) { grid-template-columns: 1fr 1fr; }

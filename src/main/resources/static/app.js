@@ -1,9 +1,9 @@
 'use strict';
 const taka = n => (n < 0 ? '-৳' : '৳') + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// Labels: a product code too wide for its label gets just small enough to fit.
-document.fonts.ready.then(() => document.querySelectorAll('.label-tag .lcode').forEach(code => {
-  if (code.scrollWidth > code.clientWidth) code.style.fontSize = `${Math.floor(98 * code.clientWidth / code.scrollWidth) / 10}pt`;
+// Labels: a product code or price too wide for its label gets just small enough to fit.
+document.fonts.ready.then(() => document.querySelectorAll('.label-tag :is(.lcode, .price)').forEach(text => {
+  if (text.scrollWidth > text.clientWidth) text.style.fontSize = `${parseFloat(getComputedStyle(text).fontSize) * .98 * text.clientWidth / text.scrollWidth}px`;
 }));
 
 document.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => print()));
