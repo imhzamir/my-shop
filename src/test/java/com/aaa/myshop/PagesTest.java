@@ -114,7 +114,7 @@ class PagesTest {
         String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANJ-00001-02", "2"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.split("class=\"label-tag\"", -1)).hasSize(3);
-        assertThat(html).contains("PANJ-00001-02", "৳950.00", "White, 40", "NPQBQD").doesNotContain("600");
+        assertThat(html).contains("PANJ-00001-02", "৳950.00", "White", "<span class=\"size\">40</span>", "NPQBQD").doesNotContain("600");
     }
 
     @Test

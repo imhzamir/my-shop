@@ -10,8 +10,15 @@
 <p class="no-print toolbar"><button type="button" class="btn primary" data-print>Print</button> <span th:text="|${labels.size} labels. Print at 100% scale so the QR codes keep their size.|"></span></p>
 <div class="labels" th:classappend="${roll ? 'roll' : 'sheet'}">
   <div class="label-tag" th:each="l : ${labels}">
+    <div class="shop" th:text="${shopName}"></div>
     <div class="code-img" th:utext="${l.svg}"></div>
-    <div class="info"><b th:text="${l.product.design}"></b><span class="details" th:unless="${l.product.details.isEmpty()}" th:text="${l.product.details}"></span><span class="price" th:text="${@bdt.money(l.price)}"></span><span class="lcode" th:text="${l.code}"></span><span class="lcode" th:unless="${l.secret.isEmpty()}" th:text="${l.secret}"></span></div>
+    <div class="info" th:with="p=${l.product}">
+      <b th:text="${p.design}"></b>
+      <span class="look" th:if="${p.color != null or p.brand != null}" th:text="|${p.color ?: ''}${p.color != null and p.brand != null ? ', ' : ''}${p.brand ?: ''}|"></span>
+      <span class="size" th:if="${p.size}" th:text="${p.size}"></span>
+      <span class="price" th:text="${@bdt.money(l.price)}"></span>
+    </div>
+    <div class="foot"><span class="lcode" th:text="${l.code}"></span><span th:unless="${l.secret.isEmpty()}" th:text="${l.secret}"></span></div>
   </div>
 </div>
 </body>
