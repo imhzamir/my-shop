@@ -49,14 +49,14 @@ class UsersTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/reports", "/reports/products.csv?from=2026-01-01&to=2026-12-31", "/purchases", "/purchases/1",
-            "/purchases/new", "/products/new", "/products/DRESSES-001/edit", "/categories", "/adjustments", "/expenses",
+            "/purchases/new", "/products/new", "/products/DRESSES-GAUS-001/edit", "/categories", "/adjustments", "/expenses",
             "/settings", "/suppliers", "/suppliers/1", "/batches", "/users", "/users/1", "/anything-added-later"})
     void staffCannotOpen(String url) throws Exception {
         mvc.perform(get(url).with(staff())).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/sales/1/cancel", "/purchases", "/purchases/1/cancel", "/products", "/products/DRESSES-001/edit",
+    @ValueSource(strings = {"/sales/1/cancel", "/purchases", "/purchases/1/cancel", "/products", "/products/DRESSES-GAUS-001/edit",
             "/categories", "/categories/1", "/categories/1/delete", "/adjustments", "/expenses", "/expenses/1/cancel",
             "/settings", "/suppliers", "/suppliers/1", "/batches/1/price", "/batches/1/cost", "/users", "/users/1", "/users/1/password", "/customers", "/customers/1", "/customers/1/old-dues",
             "/customers/1/entries/1/cancel"})
@@ -65,8 +65,8 @@ class UsersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/sales", "/sales/1", "/sales/new", "/sales/products?q=dress", "/sales/customers?q=a", "/products", "/products/DRESSES-001",
-            "/products/DRESSES-001/qr.svg", "/products/PANJ-001", "/labels", "/labels?code=PANJ-001", "/account", "/customers", "/customers/1"})
+    @ValueSource(strings = {"/sales", "/sales/1", "/sales/new", "/sales/products?q=dress", "/sales/customers?q=a", "/products", "/products/DRESSES-GAUS-001",
+            "/products/DRESSES-GAUS-001/qr.svg", "/products/PANJ-ISLA-001", "/labels", "/labels?code=PANJ-ISLA-001", "/account", "/customers", "/customers/1"})
     void staffPagesShowNoCostOrProfit(String url) throws Exception {
         String html = mvc.perform(get(url).with(staff())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.toLowerCase()).doesNotContain("cost", "profit", "stock value", "/purchases", "/reports", "supplier", "islampur", "/price", "/cancel", "/old-dues");
@@ -81,7 +81,7 @@ class UsersTest {
     @Test
     void staffSaleIsDatedTodayAndNamesTheSeller() throws Exception {
         mvc.perform(post("/sales").with(staff()).with(csrf()).param("date", "2026-01-01")
-                        .param("lines[0].code", "DRESSES-003").param("lines[0].quantity", "1").param("lines[0].price", "850"))
+                        .param("lines[0].code", "DRESSES-GAUS-003").param("lines[0].quantity", "1").param("lines[0].price", "850"))
                 .andExpect(status().is3xxRedirection());
         Sale sale = sales.findAllByOrderByIdDesc(PageRequest.of(0, 1)).getContent().getFirst();
         assertThat(sale.getSaleDate()).isEqualTo(LocalDate.now(clock));
@@ -169,7 +169,7 @@ class UsersTest {
     void onlyStaffHaveADiscountLimit() throws Exception {
         for (var who : java.util.List.of(staff(), user("admin").roles("ADMIN"))) {
             boolean admin = who != null && mvc.perform(get("/reports").with(who)).andReturn().getResponse().getStatus() == 200;
-            mvc.perform(post("/sales").with(who).with(csrf()).param("lines[0].code", "DRESSES-003")
+            mvc.perform(post("/sales").with(who).with(csrf()).param("lines[0].code", "DRESSES-GAUS-003")
                             .param("lines[0].quantity", "1").param("lines[0].price", "700"))
                     .andExpect(admin ? status().is3xxRedirection() : content().string(org.hamcrest.Matchers.containsString("lowest total for this bill is ৳765.00")));
         }
@@ -187,12 +187,12 @@ class UsersTest {
         assertThat(before.subtract(expenses())).isEqualByComparingTo("123");
         mvc.perform(get("/expenses").with(owner)).andExpect(content().string(org.hamcrest.Matchers.containsString("Cancelled by boss")));
 
-        String purchase = mvc.perform(post("/purchases").with(owner).with(csrf()).param("lines[0].code", "DRESSES-003").param("lines[0].quantity", "1")
+        String purchase = mvc.perform(post("/purchases").with(owner).with(csrf()).param("lines[0].code", "DRESSES-GAUS-003").param("lines[0].quantity", "1")
                 .param("lines[0].price", "640")).andReturn().getResponse().getRedirectedUrl();
         mvc.perform(post(purchase + "/cancel").with(user("boss").roles("ADMIN")).with(csrf()));
         mvc.perform(get(purchase).with(owner)).andExpect(content().string(org.hamcrest.Matchers.containsString("entered by owner")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Cancelled by boss")));
-        mvc.perform(post("/adjustments").with(owner).with(csrf()).param("code", "DRESSES-003").param("quantity", "1").param("increase", "false").param("reason", "Broken box"));
+        mvc.perform(post("/adjustments").with(owner).with(csrf()).param("code", "DRESSES-GAUS-003").param("quantity", "1").param("increase", "false").param("reason", "Broken box"));
         assertThat(jdbc.queryForObject("select entered_by from stock_movement where note = 'Broken box'", String.class)).isEqualTo("owner");
     }
     BigDecimal expenses() {
@@ -203,9 +203,9 @@ class UsersTest {
     void theSaleFormLooksThingsUp() throws Exception {
         assertThat(page("/sales/new")).doesNotContain("<option value=\"", "data-product=");
         assertThat(page("/sales/products?q=")).doesNotContain("<option");
-        String found = page("/sales/products?q=panj-001-02");
-        assertThat(found).contains("value=\"PANJ-001\"", "data-code=\"PANJ-001-02\"").doesNotContain("PANJ-002", "data-cost");
-        assertThat(page("/sales/products?q=42 cotton panjabi")).contains("PANJ-002").doesNotContain("PANJ-001");
+        String found = page("/sales/products?q=panj-isla-001-02");
+        assertThat(found).contains("value=\"PANJ-ISLA-001\"", "data-code=\"PANJ-ISLA-001-02\"").doesNotContain("PANJ-ISLA-002", "data-cost");
+        assertThat(page("/sales/products?q=42 cotton panjabi")).contains("PANJ-ISLA-002").doesNotContain("PANJ-ISLA-001");
         assertThat(page("/sales/products?q=%25")).doesNotContain("<option");
         assertThat(page("/sales/customers?q=KARIM")).contains("Abdul Karim (01711000001)").doesNotContain("Rahima");
         assertThat(page("/sales/new?customer=1")).contains("Abdul Karim (01711000001)").doesNotContain("Rahima");

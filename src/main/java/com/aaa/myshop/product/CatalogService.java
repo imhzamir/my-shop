@@ -6,6 +6,7 @@ import com.aaa.myshop.supplier.*;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Stream;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,21 +25,25 @@ public class CatalogService {
         this.suppliers = suppliers;
     }
 
-    /** name is the item or design; when adding, size and color may list several, separated by commas. */
+    /** name is the item or design and may be empty if there is a type; when adding, size and color may list several, separated by commas. */
     public record ProductInput(String name, String unit, BigDecimal salePrice, BigDecimal reorderLevel,
                                boolean active, String size, String color, String brand, Origin origin,
-                               BigDecimal fixedCost, BigDecimal profitPercent) {
+                               BigDecimal fixedCost, BigDecimal profitPercent, String type) {
         public ProductInput(String name, String unit, BigDecimal salePrice, BigDecimal reorderLevel,
                             boolean active, String size, String color, String brand, Origin origin) {
-            this(name, unit, salePrice, reorderLevel, active, size, color, brand, origin, null, null);
+            this(name, unit, salePrice, reorderLevel, active, size, color, brand, origin, null, null, null);
         }
 
         public ProductInput(String name, String unit, BigDecimal salePrice, BigDecimal reorderLevel, boolean active) {
             this(name, unit, salePrice, reorderLevel, active, null, null, null, null);
         }
 
+        public ProductInput withType(String type) {
+            return new ProductInput(name, unit, salePrice, reorderLevel, active, size, color, brand, origin, fixedCost, profitPercent, type);
+        }
+
         ProductInput with(String size, String color) {
-            return new ProductInput(name, unit, salePrice, reorderLevel, active, size, color, brand, origin, fixedCost, profitPercent);
+            return new ProductInput(name, unit, salePrice, reorderLevel, active, size, color, brand, origin, fixedCost, profitPercent, type);
         }
     }
 
@@ -81,15 +86,11 @@ public class CatalogService {
         categories.delete(category);
     }
 
-    public Product addProduct(Long categoryId, ProductInput input) {
-        return addProducts(categoryId, input).getFirst();
+    public Product addProduct(Long categoryId, String supplierName, ProductInput input) {
+        return addProducts(categoryId, supplierName, input).getFirst();
     }
 
-    public List<Product> addProducts(Long categoryId, ProductInput input) {
-        return addProducts(categoryId, null, input);
-    }
-
-    /** Adds one product for every colour and size, each with its own code and stock. A new supplier name is added to the suppliers. */
+    /** Adds one product for every colour and size, each with its own code and stock. The supplier is part of the code, so it is needed. A new supplier name is added to the suppliers. */
     public List<Product> addProducts(Long categoryId, String supplierName, ProductInput input) {
         if (categoryId == null) {
             throw new BusinessException("Choose a category.");
@@ -102,14 +103,18 @@ public class CatalogService {
             throw new BusinessException("That makes %d products. Add at most %d at a time.".formatted(count, MAX_VARIANTS));
         }
         Supplier supplier = suppliers.named(supplierName, null);
-        String supplierCode = supplier == null ? null : suppliers.codeOf(supplier);
+        if (supplier == null) {
+            throw new BusinessException("Enter the supplier. It becomes part of the product code.");
+        }
+        String supplierCode = suppliers.codeOf(supplier);
+        ProductInput typed = input.withType(type(input.type(), categoryId, 0L));
         Map<String, Product> existing = new HashMap<>();
         products.findByCategoryIdOrderById(categoryId).forEach(p -> existing.put(key(p), p));
         List<Product> added = new ArrayList<>();
         for (String color : colors.isEmpty() ? Collections.singletonList((String) null) : colors) {
             for (String size : sizes.isEmpty() ? Collections.singletonList((String) null) : sizes) {
-                Product product = new Product(category, category.takeProductCode(supplierCode), supplier == null ? null : supplier.getId());
-                apply(product, input.with(size, color));
+                Product product = new Product(category, category.takeProductCode(supplierCode), supplier.getId());
+                apply(product, typed.with(size, color));
                 rejectCopy(existing.put(key(product), product));
                 added.add(products.save(product));
             }
@@ -122,7 +127,7 @@ public class CatalogService {
         Product product = products.lockByCodes(List.of(code)).stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("Product"));
         String before = key(product);
-        apply(product, input);
+        apply(product, input.withType(type(input.type(), product.getCategory().getId(), product.getId())));
         if (!key(product).equals(before)) {
             products.findByCategoryIdOrderById(product.getCategory().getId()).stream()
                     .filter(p -> p != product && key(p).equals(key(product))).findFirst().ifPresent(CatalogService::rejectCopy);
@@ -138,11 +143,21 @@ public class CatalogService {
 
     /** Two products with the same key are the same item. */
     private static String key(Product p) {
-        return (p.getName() + "|" + p.getOrigin() + "|" + p.getSupplierId()).toLowerCase(Locale.ROOT);
+        return (p.getName() + "|" + p.getProductType() + "|" + p.getOrigin() + "|" + p.getSupplierId()).toLowerCase(Locale.ROOT);
     }
 
     private static Stream<String> split(String text) {
         return text == null ? Stream.empty() : Arrays.stream(text.split("[,\n]")).map(String::strip).filter(s -> !s.isEmpty());
+    }
+
+    /** jeans and Jeans are one type: the spelling its category already uses wins. */
+    private String type(String text, Long categoryId, Long exceptId) {
+        String type = Check.optional(text, "Type", 60);
+        if (type == null) {
+            return null;
+        }
+        return products.spellings(categoryId, type, exceptId, Limit.of(1)).stream().findFirst()
+                .orElse(type.substring(0, 1).toUpperCase(Locale.ROOT) + type.substring(1));
     }
 
     /** xl and XL are one size. */
@@ -157,7 +172,11 @@ public class CatalogService {
     }
 
     private static void apply(Product product, ProductInput in) {
-        product.describe(Check.required(in.name(), "Product name", 120), size(in.size()), color(in.color()),
+        String design = Check.optional(in.name(), "Item name", 120);
+        if (design == null && in.type() == null) {
+            throw new BusinessException("Enter an item name or a type.");
+        }
+        product.describe(design == null ? in.type() : design, in.type(), size(in.size()), color(in.color()),
                 Check.optional(in.brand(), "Brand", 60), in.origin(), Check.required(in.unit(), "Unit", 20),
                 Check.notNegative(in.salePrice(), "Sale price", 2),
                 in.fixedCost() == null ? null : Check.notNegative(in.fixedCost(), "Fixed cost", 2),
@@ -173,7 +192,7 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<Product> search(String typed) {
-        return products.filter(null, "", "", "", null).stream().filter(p -> matches(typed, p.getName() + " " + p.getCode())).toList();
+        return products.filter(null, "", null, "", "", "", null).stream().filter(p -> matches(typed, p.getSearchText())).toList();
     }
 
     /** Active products for a typed name or a scanned code, also one of a batch. An exact match comes first. */
@@ -184,7 +203,7 @@ public class CatalogService {
             return List.of();
         }
         String longest = Arrays.stream(text.split("\\s+")).max(Comparator.comparingInt(String::length)).orElseThrow();
-        return products.findActiveContaining(longest).stream().filter(p -> matches(text, p.getName() + " " + p.getCode()))
+        return products.findActiveContaining(longest).stream().filter(p -> matches(text, p.getSearchText()))
                 .sorted(Comparator.comparing((Product p) -> !p.getCode().equalsIgnoreCase(text) && !p.getName().equalsIgnoreCase(text)))
                 .limit(limit).toList();
     }

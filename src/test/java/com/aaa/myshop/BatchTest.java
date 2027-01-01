@@ -49,7 +49,7 @@ class BatchTest {
         }
         today = LocalDate.now(clock);
         category = catalog.addCategory("Panjabi", "PANJ").getId();
-        p = catalog.addProduct(category, input("Cotton panjabi", null, null, null)).getCode();
+        p = catalog.addProduct(category, "Islampur Fabrics", input("Cotton panjabi", null, null, null)).getCode();
     }
 
     static BigDecimal d(String s) { return new BigDecimal(s); }
@@ -57,7 +57,7 @@ class BatchTest {
         return new ProductInput(name, "pcs", d("800"), d("0"), true, size, color, null, origin);
     }
     Purchase buy(int daysAgo, String qty, String cost) {
-        return purchases.create(today.minusDays(daysAgo), "Islampur", null, List.of(new Line(p, d(qty), d(cost))));
+        return purchases.create(today.minusDays(daysAgo), "Islampur Fabrics", null, List.of(new Line(p, d(qty), d(cost))));
     }
     Sale sell(String... codeAndQty) {
         List<Line> lines = new java.util.ArrayList<>();
@@ -85,7 +85,7 @@ class BatchTest {
         assertThat(sell(p + "-02", "1").getProfit()).isEqualByComparingTo("200");
         assertThat(batch("02").left()).isEqualByComparingTo("9");
         assertThat(batch("02").getProfit()).isEqualByComparingTo("200");
-        assertThat(batch("02").supplier()).isEqualTo("Islampur");
+        assertThat(batch("02").supplier()).isEqualTo("Islampur Fabrics");
         assertThatThrownBy(() -> sell(p + "-07", "1")).hasMessageContaining("no batch 07");
         assertThatThrownBy(() -> sell(p + "-02", "10")).hasMessageContaining("batch 02").hasMessageContaining("9 pcs left");
         totalsMatch();
@@ -156,7 +156,7 @@ class BatchTest {
         stock.adjust(p + "-02", d("1"), false, "Damaged");
         stock.adjust(p, d("1"), false, "Lost");
         assertThat(analytics.result(Period.of("today", null, null, today)).stockLoss()).isEqualByComparingTo("1100");
-        String empty = catalog.addProduct(category, input("Silk panjabi", null, null, null)).getCode();
+        String empty = catalog.addProduct(category, "Islampur Fabrics", input("Silk panjabi", null, null, null)).getCode();
         // Goods that were never bought have no cost, so they may not come in this way.
         assertThatThrownBy(() -> stock.adjust(empty, d("2"), true, "new")).hasMessageContaining("New purchase");
         assertThatThrownBy(() -> stock.adjust(p, d("3"), true, "new")).hasMessageContaining("only 2 pcs");
@@ -168,20 +168,20 @@ class BatchTest {
 
     @Test
     void sizesAndColoursMakeSeparateProductsWithoutCopies() {
-        List<Product> added = catalog.addProducts(category, input("Kurta", "m, L,xl, M", "white, BLUE", Origin.LOCAL));
+        List<Product> added = catalog.addProducts(category, "Islampur Fabrics", input("Kurta", "m, L,xl, M", "white, BLUE", Origin.LOCAL));
         assertThat(added).extracting(Product::getName).containsExactly("Kurta, White, M", "Kurta, White, L", "Kurta, White, XL",
                 "Kurta, Blue, M", "Kurta, Blue, L", "Kurta, Blue, XL");
-        assertThatThrownBy(() -> catalog.addProducts(category, input("kurta", "XXL, L", "White", Origin.LOCAL)))
+        assertThatThrownBy(() -> catalog.addProducts(category, "Islampur Fabrics", input("kurta", "XXL, L", "White", Origin.LOCAL)))
                 .hasMessageContaining("already exists as " + added.get(1).getCode());
         assertThat(catalog.search("kurta")).hasSize(6); // XXL was not added on its own
-        assertThat(catalog.addProduct(category, input("Kurta", "L", "White", Origin.FOREIGN)).getOrigin()).isEqualTo(Origin.FOREIGN);
+        assertThat(catalog.addProduct(category, "Islampur Fabrics", input("Kurta", "L", "White", Origin.FOREIGN)).getOrigin()).isEqualTo(Origin.FOREIGN);
         assertThatThrownBy(() -> catalog.updateProduct(added.get(0).getCode(), input("Kurta", "L", "White", Origin.LOCAL)))
                 .hasMessageContaining("already exists");
     }
 
     @Test
     void salesAreGroupedByEachDetail() {
-        p = catalog.addProduct(category, input("Kurta", "L", "White", Origin.LOCAL)).getCode();
+        p = catalog.addProduct(category, "Islampur Fabrics", input("Kurta", "L", "White", Origin.LOCAL)).getCode();
         buy(1, "5", "500");
         sell(p, "2");
         Period period = Period.of("today", null, null, today);
@@ -233,6 +233,9 @@ class BatchTest {
 
     @Test
     void purchasesBuildUpTheirSuppliersRecord() {
+        // A product from before suppliers were needed: its supplier is first named on the purchase.
+        jdbc.update("update product set supplier_id = null");
+        jdbc.update("delete from supplier");
         Purchase first = purchases.create(today, "Islampur Fabrics", "+880 1711-000009", null, List.of(new Line(p, d("4"), d("500"))));
         purchases.create(today, " islampur fabrics ", null, List.of(new Line(p, d("2"), d("600"))));
         Purchase wrong = purchases.create(today, "Islampur Fabrics", null, List.of(new Line(p, d("1"), d("9"))));
@@ -259,16 +262,16 @@ class BatchTest {
     void renamingASupplierReachesItsPurchases() {
         Long id = buy(0, "1", "500").getSupplierId();
         suppliers.add(new com.aaa.myshop.supplier.SupplierService.Details("Other", null, null, null, null));
-        suppliers.update(id, new com.aaa.myshop.supplier.SupplierService.Details("Islampur Fabrics", "Mr Rahim", null, "Dhaka", null));
-        assertThat(batch("01").supplier()).isEqualTo("Islampur Fabrics");
-        assertThat(jdbc.queryForObject("select supplier from purchase", String.class)).isEqualTo("Islampur Fabrics");
+        suppliers.update(id, new com.aaa.myshop.supplier.SupplierService.Details("Islampur Textiles", "Mr Rahim", null, "Dhaka", null));
+        assertThat(batch("01").supplier()).isEqualTo("Islampur Textiles");
+        assertThat(jdbc.queryForObject("select supplier from purchase", String.class)).isEqualTo("Islampur Textiles");
         assertThatThrownBy(() -> suppliers.update(id, new com.aaa.myshop.supplier.SupplierService.Details("OTHER", null, null, null, null)))
                 .hasMessageContaining("already a supplier");
     }
 
     @Test
     void fixedCostIsPartOfTheCostPriceButNotOfTheSuppliersBill() {
-        Purchase bill = purchases.create(today, "Islampur", null, List.of(new Line(p, d("10"), d("500"), d("676"), d("20"))));
+        Purchase bill = purchases.create(today, "Islampur Fabrics", null, List.of(new Line(p, d("10"), d("500"), d("676"), d("20"))));
         assertThat(bill.getTotal()).isEqualByComparingTo("5000");
         assertThat(batch("01").cost()).isEqualByComparingTo("520");
         assertThat(batch("01").getBuyingPrice()).isEqualByComparingTo("500");
@@ -303,7 +306,7 @@ class BatchTest {
         buy(0, "3", "0");
         jdbc.update("update stock_movement set type = 'ADJUSTMENT', reference = null, note = 'new'");
         buy(0, "3", "870");
-        purchases.create(today, "Islampur", null, List.of(new Line(p, d("1"), d("100"))));
+        purchases.create(today, "Islampur Fabrics", null, List.of(new Line(p, d("1"), d("100"))));
         Sale first = sell(p, "1");
         sell(p, "3"); // 2 without a cost and 1 at 870
         Sale wrong = sell(p + "-03", "1");
@@ -394,7 +397,7 @@ class BatchTest {
         buy(1, "10.000", "500"); // whole, however it is written
         assertThatThrownBy(() -> sell(p, "0.5")).hasMessageContaining("must be a whole number");
         assertThatThrownBy(() -> stock.adjust(p, d("1.5"), false, "Lost")).hasMessageContaining("must be a whole number");
-        assertThatThrownBy(() -> catalog.addProduct(category, new ProductInput("Silk", "pcs", d("1"), d("2.5"), true)))
+        assertThatThrownBy(() -> catalog.addProduct(category, "Islampur Fabrics", new ProductInput("Silk", "pcs", d("1"), d("2.5"), true)))
                 .hasMessageContaining("Reorder level must be a whole number");
         sell(p, "3");
         assertThat(catalog.product(p).getStockQty()).isEqualTo(d("7"));

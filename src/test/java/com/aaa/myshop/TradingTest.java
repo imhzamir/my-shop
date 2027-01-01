@@ -51,7 +51,7 @@ class TradingTest {
     }
 
     String add(String name, String price, String level) {
-        return catalog.addProduct(rice.getId(), new ProductInput(name, "kg", d(price), d(level), true)).getCode();
+        return catalog.addProduct(rice.getId(), "Karwan Bazar", new ProductInput(name, "kg", d(price), d(level), true)).getCode();
     }
 
     static BigDecimal d(String s) { return new BigDecimal(s); }
@@ -61,11 +61,11 @@ class TradingTest {
 
     @Test
     void codesAreUniqueAndSequentialPerCategory() {
-        assertThat(a).isEqualTo("RICE-001");
-        assertThat(b).isEqualTo("RICE-002");
+        assertThat(a).isEqualTo("RICE-KARW-001");
+        assertThat(b).isEqualTo("RICE-KARW-002");
         Category tea = catalog.addCategory("Tea", "TEA");
-        assertThat(catalog.addProduct(tea.getId(), new ProductInput("Tea", "pcs", d("1"), d("0"), true)).getCode())
-                .isEqualTo("TEA-001");
+        assertThat(catalog.addProduct(tea.getId(), "Karwan Bazar", new ProductInput("Tea", "pcs", d("1"), d("0"), true)).getCode())
+                .isEqualTo("TEA-KARW-001");
         assertThatThrownBy(() -> catalog.addCategory("Other", "TEA")).isInstanceOf(BusinessException.class);
     }
 
@@ -93,13 +93,57 @@ class TradingTest {
         // The same item from someone else is a product of its own; from the same supplier it is a copy.
         assertThat(catalog.addProducts(batik, "Islam Traders", set).getFirst().getCode()).isEqualTo("BATIK3PC-ISL2-002");
         assertThatThrownBy(() -> catalog.addProducts(batik, "islampur fabrics", set)).hasMessageContaining("BATIK3PC-ISLA-001");
-        assertThat(catalog.addProducts(batik, " ", set).getFirst().getCode()).isEqualTo("BATIK3PC-003");
+        for (String none : new String[] {null, " ", "Opening stock"}) {
+            assertThatThrownBy(() -> catalog.addProducts(batik, none, set)).hasMessageContaining("Enter the supplier");
+        }
 
         // A batch label still leads to its product.
         buy(today, line(first.getCode(), "3", "500"));
         sell(today, "0", line(first.getCode() + "-01", "1", "900"));
         assertThat(catalog.product(first.getCode()).getStockQty()).isEqualByComparingTo("2");
         assertThat(catalog.find(first.getCode() + "-01", 5)).extracting(Product::getCode).containsExactly(first.getCode());
+    }
+
+    @Test
+    void aProductIsBoughtOnlyFromTheSupplierInItsCode() {
+        assertThatThrownBy(() -> purchases.create(today, "Mirpur Traders", null, List.of(line(a, "1", "60"))))
+                .hasMessageContaining("is from Karwan Bazar").hasMessageContaining("Mirpur Traders");
+        assertThat(jdbc.queryForObject("select count(*) from supplier", Integer.class)).isEqualTo(1); // nothing is left behind
+        purchases.create(today, "karwan bazar", null, List.of(line(a, "1", "60")));
+        purchases.create(today, "Opening stock", null, List.of(line(a, "1", "60")));
+        purchases.create(today, null, null, List.of(line(a, "1", "60")));
+        jdbc.update("update product set supplier_id = null where code = ?", b); // from before suppliers were needed
+        purchases.create(today, "Mirpur Traders", null, List.of(line(b, "1", "60")));
+        assertThat(catalog.product(a).getStockQty()).isEqualByComparingTo("3");
+        assertThat(catalog.product(b).getStockQty()).isEqualByComparingTo("1");
+    }
+
+    @Test
+    void aTypeSitsBetweenCategoryAndBrand() {
+        Long pant = catalog.addCategory("Pant").getId();
+        ProductInput jeans = new ProductInput("", "pcs", d("1450"), d("0"), true, "30, 32", "Blue", "American Eagle", null);
+        List<Product> added = catalog.addProducts(pant, "Islampur Fabrics", jeans.withType("jeans"));
+        assertThat(added).extracting(Product::getCode).containsExactly("PANT-ISLA-001", "PANT-ISLA-002");
+        assertThat(added).extracting(Product::getName).containsExactly("Jeans, American Eagle, Blue, 30", "Jeans, American Eagle, Blue, 32");
+        assertThatThrownBy(() -> catalog.addProducts(pant, "Islampur Fabrics", jeans)).hasMessageContaining("item name or a type");
+
+        // The spelling already used wins, and the same name under another type is another item.
+        ProductInput slim = new ProductInput("Slim fit", "pcs", d("1500"), d("0"), true);
+        Product slimJeans = catalog.addProduct(pant, "Islampur Fabrics", slim.withType("JEANS"));
+        assertThat(slimJeans.getProductType()).isEqualTo("Jeans");
+        Product chinos = catalog.addProduct(pant, "Islampur Fabrics", slim.withType("Chinos"));
+        assertThatThrownBy(() -> catalog.addProduct(pant, "Islampur Fabrics", slim.withType("chinos"))).hasMessageContaining(chinos.getCode());
+        assertThatThrownBy(() -> catalog.updateProduct(chinos.getCode(), slim.withType("jeans"))).hasMessageContaining(slimJeans.getCode());
+
+        assertThat(catalog.find("slim jeans", 5)).extracting(Product::getCode).containsExactly(slimJeans.getCode());
+        assertThat(catalog.search("jeans eagle 32")).extracting(Product::getCode).containsExactly("PANT-ISLA-002");
+        catalog.updateProduct(chinos.getCode(), new ProductInput("", "pcs", d("1500"), d("0"), true).withType("Cargo"));
+        assertThat(catalog.product(chinos.getCode()).getName()).isEqualTo("Cargo");
+
+        buy(today, line("PANT-ISLA-001", "2", "900"), line(a, "1", "60"));
+        sell(today, "0", line("PANT-ISLA-001", "1", "1450"), line(a, "1", "80"));
+        assertThat(analytics.byDetail(Period.of("today", null, null, today), AnalyticsService.Detail.TYPE))
+                .extracting(AnalyticsService.Performance::name).containsExactly("Jeans", "Not set");
     }
 
     @Test
@@ -139,9 +183,9 @@ class TradingTest {
     @Test
     void theNumberGrowsAfter999() {
         jdbc.update("update category set next_number = 999");
-        assertThat(add("Last with three digits", "10", "0")).isEqualTo("RICE-999");
+        assertThat(add("Last with three digits", "10", "0")).isEqualTo("RICE-KARW-999");
         String next = add("First with four", "10", "0");
-        assertThat(next).isEqualTo("RICE-1000");
+        assertThat(next).isEqualTo("RICE-KARW-1000");
         buy(today, line(next, "2", "5"));
         sell(today, "0", line(next + "-01", "1", "10"));
         assertThat(catalog.product(next).getStockQty()).isEqualByComparingTo("1");
@@ -152,7 +196,7 @@ class TradingTest {
         jdbc.update("insert into supplier (name, created_at) values ('Gausia Wholesale', current_timestamp)");
         ProductInput saree = new ProductInput("Saree", "pcs", d("900"), d("0"), true);
         assertThat(catalog.addProducts(rice.getId(), "Gausia Wholesale", saree).getFirst().getCode()).isEqualTo("RICE-GAUS-003");
-        assertThat(jdbc.queryForObject("select code from supplier", String.class)).isEqualTo("GAUS");
+        assertThat(jdbc.queryForObject("select code from supplier where name = 'Gausia Wholesale'", String.class)).isEqualTo("GAUS");
     }
 
     @Test

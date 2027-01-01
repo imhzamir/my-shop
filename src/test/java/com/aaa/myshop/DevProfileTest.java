@@ -32,9 +32,9 @@ class DevProfileTest {
     @Test
     void sampleDataIsAddedOnlyOnce() throws Exception {
         long before = sales.count();
-        assertThat(products.count()).isEqualTo(22);
+        assertThat(products.count()).isEqualTo(25);
         demoData.run(null);
-        assertThat(products.count()).isEqualTo(22);
+        assertThat(products.count()).isEqualTo(25);
         assertThat(sales.count()).isEqualTo(before).isPositive();
     }
 }

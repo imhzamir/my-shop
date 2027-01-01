@@ -97,6 +97,19 @@ if (newSizes) {
   count();
 }
 
+// Adding a product: suggest only the types of the chosen category, and ask for a name or a type.
+const typeIn = document.getElementById('type');
+if (typeIn) {
+  const list = document.getElementById('types'), all = [...list.options], category = document.querySelector('select[name=categoryId]');
+  const suggest = () => list.replaceChildren(...all.filter(o => !category || o.dataset.category === category.value));
+  category?.addEventListener('change', suggest);
+  suggest();
+  const itemName = document.getElementById('item-name');
+  const need = () => { itemName.required = !typeIn.value.trim(); };
+  typeIn.addEventListener('input', need);
+  need();
+}
+
 // Adding a category: show the code its name will get. CatalogService.codeFrom makes the real one.
 const categoryName = document.getElementById('category-name');
 if (categoryName) {
@@ -173,7 +186,7 @@ function startTrade(form) {
     if (ofBatch && catalog.has(ofBatch[1])) return 'sold out';
     const all = [...catalog.values()];
     const named = all.filter(p => p.name.toLowerCase() === t);
-    const partial = named.length ? named : all.filter(p => t.split(/\s+/).every(word => `${p.name} ${p.code}`.toLowerCase().includes(word)));
+    const partial = named.length ? named : all.filter(p => t.split(/\s+/).every(word => `${p.name} ${p.type || ''} ${p.code}`.toLowerCase().includes(word)));
     return partial.length === 1 ? partial[0] : partial.length;
   }
 
@@ -235,7 +248,9 @@ function startTrade(form) {
       subtotal += amount;
       r.tr.querySelector('.amount').textContent = taka(amount);
       let warn = '';
-      if (isSale && Number(r.qty.value) > Number(r.product.stock)) warn = `Only ${fmtQty(r.product.stock)} ${r.product.unit} in stock.`;
+      const party = $('supplier')?.value.trim().toLowerCase();
+      if (r.sale && party && party !== 'opening stock' && r.product.supplier && r.product.supplier.toLowerCase() !== party) warn = `This is a product of ${r.product.supplier}, as its code says. To buy it from someone else, first add it as their product.`;
+      else if (isSale && Number(r.qty.value) > Number(r.product.stock)) warn = `Only ${fmtQty(r.product.stock)} ${r.product.unit} in stock.`;
       else if (isSale && r.price.value !== '' && Number(r.price.value) < Number(r.product.cost)) warn = `Below your cost of ${taka(Number(r.product.cost))}. This sells at a loss.`;
       else if (r.sale && r.price.value !== '' && Number(r.price.value) === 0) warn = 'No buying price: when these are sold, their full sale price will count as profit.';
       else if (r.sale?.value && r.cost > Number(r.sale.value)) warn = `Its cost price of ${taka(r.cost)} is more than this sale price. It would sell at a loss.`;
@@ -318,7 +333,7 @@ function startTrade(form) {
   if ($('supplier')) {
     const known = new Set([...document.querySelectorAll('#suppliers option')].map(o => o.value.toLowerCase())).add('opening stock').add('');
     const match = () => { $('supplier-phone').hidden = known.has($('supplier').value.trim().toLowerCase()); };
-    $('supplier').addEventListener('input', match);
+    $('supplier').addEventListener('input', () => { match(); update(); });
     match();
   }
   $('add').addEventListener('click', submitScan);

@@ -38,13 +38,13 @@ class PagesTest {
     @ParameterizedTest
     @ValueSource(strings = {"/", "/?period=today", "/?period=7d", "/?period=90d", "/?period=year",
             "/?from=2001-01-01&to=2001-02-01", "/?from=1900-01-01&to=2100-01-01", "/reports", "/reports?period=year",
-            "/products", "/products?q=DRESS", "/products?category=", "/products/new", "/products/DRESSES-001",
-            "/products/DRESSES-001/edit", "/products/DRESSES-001/qr.svg", "/categories", "/sales", "/sales?page=2",
+            "/products", "/products?q=DRESS", "/products?category=", "/products/new", "/products/DRESSES-GAUS-001",
+            "/products/DRESSES-GAUS-001/edit", "/products/DRESSES-GAUS-001/qr.svg", "/categories", "/sales", "/sales?page=2",
             "/sales/new", "/sales/1", "/purchases", "/purchases/1", "/purchases/new",
-            "/purchases/new?code=DRESSES-001&code=DRESSES-002&qty=5&qty=6", "/adjustments", "/adjustments?code=DRESSES-001",
-            "/expenses", "/users", "/users/1", "/settings", "/suppliers", "/suppliers?q=islampur", "/suppliers/1", "/suppliers/2", "/suppliers/3", "/purchases/14", "/purchases/new?supplier=1", "/batches", "/batches?q=panjabi&origin=LOCAL&category=1", "/products/PANJ-001", "/products/new?like=PANJ-001",
-            "/products?q=panjabi 42&size=42&color=White&origin=LOCAL&brand=", "/reports?by=SIZE&period=year", "/reports?by=ORIGIN&from=2020-01-01&to=2100-01-01",
-            "/customers", "/customers?due=true&q=karim", "/customers/1", "/sales/new?customer=1", "/account", "/labels", "/labels?purchase=1", "/labels?code=DRESSES-001",
+            "/purchases/new?code=DRESSES-GAUS-001&code=DRESSES-GAUS-002&qty=5&qty=6", "/adjustments", "/adjustments?code=DRESSES-GAUS-001",
+            "/expenses", "/users", "/users/1", "/settings", "/suppliers", "/suppliers?q=islampur", "/suppliers/1", "/suppliers/2", "/suppliers/3", "/purchases/14", "/purchases/new?supplier=1", "/batches", "/batches?q=panjabi&origin=LOCAL&category=1", "/products/PANJ-ISLA-001", "/products/new?like=PANJ-ISLA-001",
+            "/products?q=panjabi 42&size=42&color=White&origin=LOCAL&brand=", "/reports?by=SIZE&period=year", "/reports?by=TYPE&period=year", "/products/PANT-ISLA-001", "/products/PANT-ISLA-001/edit", "/reports?by=ORIGIN&from=2020-01-01&to=2100-01-01",
+            "/customers", "/customers?due=true&q=karim", "/customers/1", "/sales/new?customer=1", "/account", "/labels", "/labels?purchase=1", "/labels?code=DRESSES-GAUS-001",
             "/reports/products.csv?from=2020-01-01&to=2100-01-01"})
     void pageRenders(String url) throws Exception {
         mvc.perform(get(url).with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
@@ -76,6 +76,35 @@ class PagesTest {
     }
 
     @Test
+    void productsAreFilteredByTypeAndSupplier() throws Exception {
+        var admin = user("admin").roles("ADMIN");
+        mvc.perform(get("/products?type=Jeans&brand=American Eagle").with(admin)).andExpect(content().string(containsString("PANT-ISLA-002")))
+                .andExpect(content().string(containsString("Pant › Jeans"))).andExpect(content().string(not(containsString("DRESSES-GAUS-001"))));
+        String supplier = String.valueOf(catalog.product("PANT-ISLA-001").getSupplierId());
+        mvc.perform(get("/products?supplier=" + supplier).with(admin)).andExpect(content().string(containsString("PANT-ISLA-001")))
+                .andExpect(content().string(not(containsString("DRESSES-GAUS-001"))));
+        // Staff neither see suppliers nor filter by them.
+        mvc.perform(get("/products?supplier=" + supplier).with(user("s").roles("STAFF"))).andExpect(content().string(containsString("DRESSES-GAUS-001")))
+                .andExpect(content().string(not(containsString("Islampur Fabrics"))));
+        // Named after its type, so the name field stays empty and follows the type.
+        mvc.perform(get("/products/PANT-ISLA-001/edit").with(admin)).andExpect(content().string(containsString("list=\"types\" autocomplete=\"off\" value=\"Jeans\"")))
+                .andExpect(content().string(containsString("id=\"item-name\" maxlength=\"120\" value=\"\"")));
+    }
+
+    @Test
+    void aPurchaseIsSplitBySupplier() throws Exception {
+        var admin = user("admin").roles("ADMIN");
+        mvc.perform(get("/purchases/new?code=PANT-ISLA-001&code=DRESSES-GAUS-001&qty=5&qty=6").with(admin))
+                .andExpect(content().string(containsString("from different suppliers"))).andExpect(content().string(containsString("Islampur Fabrics (1)")))
+                .andExpect(content().string(containsString("code=DRESSES-GAUS-001&amp;qty=6&amp;supplier=")));
+        mvc.perform(get("/purchases/new?code=PANT-ISLA-001&code=PANT-ISLA-002").with(admin))
+                .andExpect(content().string(not(containsString("from different suppliers")))).andExpect(content().string(containsString("autocomplete=\"off\" value=\"Islampur Fabrics\"")));
+        mvc.perform(post("/purchases").with(admin).with(csrf()).param("party", "Gausia Wholesale").param("lines[0].code", "PANT-ISLA-001")
+                .param("lines[0].quantity", "1").param("lines[0].price", "900")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("is from Islampur Fabrics")));
+    }
+
+    @Test
     void everythingNeedsALogin() throws Exception {
         mvc.perform(get("/")).andExpect(status().is3xxRedirection());
         mvc.perform(get("/login")).andExpect(status().isOk());
@@ -93,10 +122,10 @@ class PagesTest {
 
     @Test
     void saleFormSavesAndKeepsInputOnError() throws Exception {
-        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-003")
+        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-GAUS-003")
                         .param("lines[0].quantity", "1").param("lines[0].price", "850"))
                 .andExpect(status().is3xxRedirection());
-        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-003")
+        mvc.perform(post("/sales").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].code", "DRESSES-GAUS-003")
                         .param("lines[0].quantity", "99999").param("lines[0].price", "850"))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Not enough stock")))
                 .andExpect(content().string(containsString("data-qty=\"99999\"")));
@@ -104,7 +133,7 @@ class PagesTest {
 
     @Test
     void labelsPrintTheRequestedCopies() throws Exception {
-        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_DRESSES-001", "3"))
+        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_DRESSES-GAUS-001", "3"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.split("class=\"label-tag\"", -1)).hasSize(4);
         assertThat(html).contains("data-font=\"name\"", "data-font=\"price\"", "data-font=\"code\"", "data-font=\"secret\"");
@@ -112,15 +141,15 @@ class PagesTest {
 
     @Test
     void batchLabelsShowTheirOwnCodeAndPrice() throws Exception {
-        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANJ-001-02", "2"))
+        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANJ-ISLA-001-02", "2"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.split("class=\"label-tag\"", -1)).hasSize(3);
-        assertThat(html).contains("PANJ-001-02", "৳950.00", "White", "<span class=\"size\">40</span>", "NPQBQD").doesNotContain("600");
+        assertThat(html).contains("PANJ-ISLA-001-02", "৳950.00", "White", "<span class=\"size\">40</span>", "NPQBQD").doesNotContain("600");
     }
 
     @Test
     void purchaseAddsTheFixedCostAndThirtyPercent() throws Exception {
-        mvc.perform(post("/products").with(user("admin").roles("ADMIN")).with(csrf()).param("categoryId", "1").param("name", "No price yet")
+        mvc.perform(post("/products").with(user("admin").roles("ADMIN")).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "No price yet")
                 .param("unit", "pcs").param("salePrice", "")).andExpect(status().is3xxRedirection());
         Product p = catalog.search("no price yet").getFirst();
         mvc.perform(post("/purchases").with(user("admin").roles("ADMIN")).with(csrf()).param("lines[0].fixedCost", "20.50")
@@ -136,7 +165,7 @@ class PagesTest {
     @Test
     void aProductsOwnMarginIsUsedUnlessThePurchaseSaysOtherwise() throws Exception {
         var admin = user("admin").roles("ADMIN");
-        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("name", "Own margin")
+        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "Own margin")
                 .param("unit", "pcs").param("profitPercent", "40")).andExpect(status().is3xxRedirection());
         String code = catalog.search("own margin").getFirst().getCode();
         mvc.perform(get("/products/" + code + "/edit").with(admin)).andExpect(content().string(containsString("value=\"40.00\"")));
@@ -151,14 +180,14 @@ class PagesTest {
                 .andExpect(status().is3xxRedirection());
         mvc.perform(get("/products/" + code).with(admin)).andExpect(content().string(containsString("120.00")));
         mvc.perform(get("/products/" + code).with(user("s").roles("STAFF"))).andExpect(content().string(not(containsString("% margin"))));
-        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("name", "Too much").param("unit", "pcs")
+        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "Too much").param("unit", "pcs")
                 .param("profitPercent", "1001")).andExpect(content().string(containsString("at most 1000%")));
     }
 
     @Test
     void aProductsOwnFixedCostIsUsedUnlessThePurchaseSaysOtherwise() throws Exception {
         var admin = user("admin").roles("ADMIN");
-        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("name", "Own fixed cost")
+        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "Own fixed cost")
                 .param("unit", "pcs").param("fixedCost", "25")).andExpect(status().is3xxRedirection());
         String code = catalog.search("own fixed cost").getFirst().getCode();
         mvc.perform(get("/products/" + code + "/edit").with(admin)).andExpect(content().string(containsString("value=\"25.00\"")));
@@ -169,7 +198,7 @@ class PagesTest {
         mvc.perform(post("/purchases").with(admin).with(csrf()).param("lines[0].code", code).param("lines[0].fixedCost", "5")
                 .param("lines[0].quantity", "1").param("lines[0].price", "100")).andExpect(status().is3xxRedirection());
         assertThat(catalog.product(code).getAvgCost()).isEqualByComparingTo("115"); // (125 + 105) / 2
-        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("name", "Minus").param("unit", "pcs")
+        mvc.perform(post("/products").with(admin).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "Minus").param("unit", "pcs")
                 .param("fixedCost", "-1")).andExpect(status().isOk());
         assertThat(catalog.search("minus")).isEmpty();
     }
@@ -186,7 +215,7 @@ class PagesTest {
 
     @Test
     void severalSizesAndColoursAreAddedTogether() throws Exception {
-        mvc.perform(post("/products").with(user("admin").roles("ADMIN")).with(csrf()).param("categoryId", "1").param("name", "Test shirt")
+        mvc.perform(post("/products").with(user("admin").roles("ADMIN")).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "Test shirt")
                         .param("size", "m, L,xl, M").param("color", "white, blue").param("unit", "pcs").param("salePrice", "500").param("origin", "FOREIGN"))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attribute("message", containsString("6 products added")));
         mvc.perform(get("/products?q=shirt test xl").with(user("admin").roles("ADMIN")))
@@ -200,11 +229,11 @@ class PagesTest {
 
     @Test
     void labelQrCodeHoldsTheProductCodeAndThePriceCode() throws Exception {
-        for (String code : new String[] {"PANJ-001-02", "PANJ-001"}) {
+        for (String code : new String[] {"PANJ-ISLA-001-02", "PANJ-ISLA-001"}) {
             String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_" + code, "1"))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             String svg = html.substring(html.indexOf("<svg"), html.indexOf("</svg>"));
-            assertThat(scan(svg)).isEqualTo(code.equals("PANJ-001") ? code : code + " NPQBQD"); // a product's own label has no cost
+            assertThat(scan(svg)).isEqualTo(code.equals("PANJ-ISLA-001") ? code : code + " NPQBQD"); // a product's own label has no cost
         }
     }
 

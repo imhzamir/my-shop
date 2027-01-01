@@ -22,6 +22,8 @@ public class Product {
     /** The full name shown everywhere: design, brand, colour and size. */
     private String name;
     private String design;
+    /** The kind within its category, such as Jeans in Pant; null if not given. */
+    private String productType;
     private String size;
     private String color;
     private String brand;
@@ -56,8 +58,9 @@ public class Product {
         this.code = code;
     }
 
-    void describe(String design, String size, String color, String brand, Origin origin, String unit, BigDecimal salePrice, BigDecimal fixedCost, BigDecimal profitPercent, BigDecimal reorderLevel, boolean active) {
+    void describe(String design, String productType, String size, String color, String brand, Origin origin, String unit, BigDecimal salePrice, BigDecimal fixedCost, BigDecimal profitPercent, BigDecimal reorderLevel, boolean active) {
         this.design = design;
+        this.productType = productType;
         this.size = size;
         this.color = color;
         this.brand = brand;
@@ -107,6 +110,9 @@ public class Product {
     public String getCode() { return code; }
     public String getName() { return name; }
     public String getDesign() { return design; }
+    public String getProductType() { return productType; }
+    /** What a search looks in. */
+    public String getSearchText() { return name + " " + (productType == null ? "" : productType + " ") + code; }
     public String getSize() { return size; }
     public String getColor() { return color; }
     public String getBrand() { return brand; }

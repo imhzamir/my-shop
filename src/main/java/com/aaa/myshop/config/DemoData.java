@@ -86,7 +86,7 @@ class DemoData implements ApplicationRunner {
 
         Map<String, Item> byCode = new LinkedHashMap<>();
         for (Item i : ITEMS) {
-            Product p = catalog.addProduct(categoryIds.get(i.category()), new ProductInput(i.name(), i.unit(),
+            Product p = catalog.addProduct(categoryIds.get(i.category()), supplierOf(i), new ProductInput(i.name(), i.unit(),
                     BigDecimal.valueOf(i.price()), BigDecimal.valueOf(i.level()), true));
             byCode.put(p.getCode(), i);
         }
@@ -95,15 +95,17 @@ class DemoData implements ApplicationRunner {
             long n = java.time.temporal.ChronoUnit.DAYS.between(start, day);
             // Restock every 10 days, but skip the last run so the dashboard has something to suggest.
             if (n % 10 == 0 && day.isBefore(today.minusDays(6))) {
-                List<Line> lines = new ArrayList<>();
+                Map<String, List<Line>> lines = new LinkedHashMap<>();
                 byCode.forEach((code, i) -> {
                     int qty = i.popularity() == 0 ? 12 : (int) Math.ceil(i.popularity() * 11);
                     if (n == 0 || i.popularity() > 0) {
                         BigDecimal cost = BigDecimal.valueOf(i.cost() * (1 + n * 0.0004)).setScale(2, java.math.RoundingMode.HALF_UP);
-                        lines.add(new Line(code, BigDecimal.valueOf(qty), cost));
+                        lines.computeIfAbsent(supplierOf(i), name -> new ArrayList<>()).add(new Line(code, BigDecimal.valueOf(qty), cost));
                     }
                 });
-                purchases.create(day, n % 20 == 0 ? "Gausia Wholesale" : "Chawkbazar Wholesale", null, lines);
+                for (var bill : lines.entrySet()) {
+                    purchases.create(day, bill.getKey(), null, bill.getValue());
+                }
             }
             sell(day, random, byCode);
             if (day.getDayOfMonth() == 1) {
@@ -129,20 +131,30 @@ class DemoData implements ApplicationRunner {
         variants(today, categoryIds.get("Dresses"));
     }
 
+    private static String supplierOf(Item item) {
+        return item.category().equals("Dresses") || item.category().equals("Tops") ? "Gausia Wholesale" : "Chawkbazar Wholesale";
+    }
+
     /** The same items bought twice at different costs, to show sizes, colours and batches. */
     private void variants(LocalDate today, Long dresses) {
         Long panjabi = catalog.addCategory("Panjabi", "PANJ").getId();
-        List<Product> cotton = catalog.addProducts(panjabi, new ProductInput("Cotton panjabi", "pcs", BigDecimal.valueOf(850),
+        List<Product> cotton = catalog.addProducts(panjabi, "Islampur Fabrics", new ProductInput("Cotton panjabi", "pcs", BigDecimal.valueOf(850),
                 BigDecimal.valueOf(2), true, "40, 42, 44", "White, Navy", null, Origin.LOCAL));
-        Product silk = catalog.addProduct(panjabi, new ProductInput("Silk panjabi", "pcs", BigDecimal.valueOf(2400),
+        Product silk = catalog.addProduct(panjabi, "Islampur Fabrics", new ProductInput("Silk panjabi", "pcs", BigDecimal.valueOf(2400),
                 BigDecimal.ONE, true, "42", "Maroon", null, Origin.FOREIGN));
-        Product gown = catalog.addProduct(dresses, new ProductInput("Party gown", "pcs", BigDecimal.valueOf(1250),
+        Product gown = catalog.addProduct(dresses, "Islampur Fabrics", new ProductInput("Party gown", "pcs", BigDecimal.valueOf(1250),
                 BigDecimal.valueOf(2), true, null, "Black", null, Origin.FOREIGN));
+        // Named after its type: "Jeans, American Eagle, Blue, 32".
+        List<Product> jeans = catalog.addProducts(catalog.addCategory("Pant").getId(), "Islampur Fabrics", new ProductInput("", "pcs",
+                BigDecimal.valueOf(1450), BigDecimal.valueOf(2), true, "30, 32, 34", "Blue", "American Eagle", Origin.FOREIGN).withType("Jeans"));
         List<Line> first = new ArrayList<>();
         List<Line> second = new ArrayList<>();
         for (Product p : cotton) {
             first.add(new Line(p.getCode(), BigDecimal.valueOf(8), BigDecimal.valueOf(500)));
             second.add(new Line(p.getCode(), BigDecimal.valueOf(6), BigDecimal.valueOf(600), BigDecimal.valueOf(950)));
+        }
+        for (Product p : jeans) {
+            first.add(new Line(p.getCode(), BigDecimal.valueOf(6), BigDecimal.valueOf(950)));
         }
         first.add(new Line(silk.getCode(), BigDecimal.valueOf(5), BigDecimal.valueOf(1700)));
         first.add(new Line(gown.getCode(), BigDecimal.TEN, BigDecimal.valueOf(800)));
@@ -152,7 +164,8 @@ class DemoData implements ApplicationRunner {
         String white40 = cotton.getFirst().getCode();
         sales.createPaid(today.minusDays(20), null, null, null, "staff", List.of(
                 new Line(white40, BigDecimal.valueOf(3), BigDecimal.valueOf(850)),
-                new Line(gown.getCode(), BigDecimal.valueOf(2), BigDecimal.valueOf(1250))));
+                new Line(gown.getCode(), BigDecimal.valueOf(2), BigDecimal.valueOf(1250)),
+                new Line(jeans.get(1).getCode(), BigDecimal.TWO, BigDecimal.valueOf(1450))));
         sales.createPaid(today.minusDays(4), null, null, null, "staff", List.of(
                 new Line(white40 + "-02", BigDecimal.TWO, BigDecimal.valueOf(950)),
                 new Line(cotton.get(1).getCode(), BigDecimal.valueOf(4), BigDecimal.valueOf(850))));

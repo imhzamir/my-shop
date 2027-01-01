@@ -46,6 +46,7 @@ public class PurchaseService {
         Map<String, Product> locked = stock.lockForLines(lines);
         for (Line line : lines) {
             Product product = locked.get(line.code());
+            rejectOtherSupplier(product, purchase);
             BigDecimal qty = Check.quantity(line.quantity(), "Quantity of " + product.getName());
             BigDecimal cost = Check.notNegative(line.price(), "Unit cost of " + product.getName(), 2);
             BigDecimal fixed = line.fixedCost() == null ? BigDecimal.ZERO : Check.notNegative(line.fixedCost(), "Fixed cost of " + product.getName(), 2);
@@ -66,6 +67,15 @@ public class PurchaseService {
                     purchase.getNumber(), purchase.getSupplier());
         }
         return purchase;
+    }
+
+    /** The supplier is part of the product code, so the code would be wrong for goods from someone else. */
+    private void rejectOtherSupplier(Product product, Purchase purchase) {
+        Long usual = product.getSupplierId();
+        if (usual != null && purchase.getSupplierId() != null && !usual.equals(purchase.getSupplierId())) {
+            throw new BusinessException("%s (%s) is from %s, as its code says. To buy it from %s, first add it as a product of that supplier."
+                    .formatted(product.getName(), product.getCode(), suppliers.get(usual).getName(), purchase.getSupplier()));
+        }
     }
 
     /** Cancels a purchase entered by mistake. Not possible once any of its goods have been sold or adjusted. */

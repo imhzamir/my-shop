@@ -4,11 +4,13 @@ import com.aaa.myshop.common.BusinessException;
 import com.aaa.myshop.label.QrCode;
 import com.aaa.myshop.pricing.PricingService;
 import com.aaa.myshop.product.CatalogService.ProductInput;
+import com.aaa.myshop.product.ProductRepository.TypeOption;
 import com.aaa.myshop.stock.*;
 import com.aaa.myshop.supplier.*;
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -41,10 +43,20 @@ class ProductController {
 
     @GetMapping("/products")
     String list(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) Long category,
+                @RequestParam(defaultValue = "") String type, @RequestParam(required = false) Long supplier,
                 @RequestParam(defaultValue = "") String size, @RequestParam(defaultValue = "") String color,
-                @RequestParam(defaultValue = "") String brand, @RequestParam(required = false) Origin origin, Model model) {
-        model.addAttribute("products", products.filter(category, size, color, brand, origin).stream()
-                .filter(p -> CatalogService.matches(q, p.getName() + " " + p.getCode())).toList());
+                @RequestParam(defaultValue = "") String brand, @RequestParam(required = false) Origin origin,
+                HttpServletRequest request, Model model) {
+        // Staff do not see suppliers, so they cannot filter by one either.
+        List<Supplier> known = request.isUserInRole("ADMIN") ? suppliers.findAllByOrderByName() : List.of();
+        Long from = known.isEmpty() ? null : supplier;
+        model.addAttribute("suppliers", known);
+        model.addAttribute("supplierNames", known.stream().collect(Collectors.toMap(Supplier::getId, Supplier::getName)));
+        model.addAttribute("supplier", from);
+        model.addAttribute("types", products.types().stream().map(TypeOption::name).distinct().toList());
+        model.addAttribute("type", type);
+        model.addAttribute("products", products.filter(category, type, from, size, color, brand, origin).stream()
+                .filter(p -> CatalogService.matches(q, p.getSearchText())).toList());
         model.addAttribute("sizes", products.sizes());
         model.addAttribute("colors", products.colors());
         model.addAttribute("brands", products.brands());
@@ -53,7 +65,7 @@ class ProductController {
         model.addAttribute("color", color);
         model.addAttribute("brand", brand);
         model.addAttribute("origin", origin);
-        model.addAttribute("filtered", !(q + size + color + brand).isBlank() || category != null || origin != null);
+        model.addAttribute("filtered", !(q + type + size + color + brand).isBlank() || from != null || category != null || origin != null);
         model.addAttribute("categories", categories.findAllByOrderByName());
         model.addAttribute("q", q);
         model.addAttribute("category", category);
@@ -66,8 +78,8 @@ class ProductController {
         if (like != null) { // another size or colour of a design the shop already has
             Product p = catalog.product(like);
             supplierOf(p).ifPresent(s -> model.addAttribute("supplier", s.getName()));
-            return form(model, null, p.getCategory().getId(), new ProductInput(p.getDesign(), p.getUnit(), p.getSalePrice(),
-                    p.getReorderLevel(), true, null, null, p.getBrand(), p.getOrigin(), p.getFixedCost(), p.getProfitPercent()));
+            return form(model, null, p.getCategory().getId(), new ProductInput(ownName(p), p.getUnit(), p.getSalePrice(),
+                    p.getReorderLevel(), true, null, null, p.getBrand(), p.getOrigin(), p.getFixedCost(), p.getProfitPercent(), p.getProductType()));
         }
         return form(model, null, category, new ProductInput("", "pcs", null, BigDecimal.ZERO, true));
     }
@@ -101,7 +113,8 @@ class ProductController {
         model.addAttribute("qrSvg", qr.svg(product.getCode()));
         model.addAttribute("batches", batches.ofProduct(product.getId()));
         model.addAttribute("sameDesign", products.findByCategoryIdOrderById(product.getCategory().getId()).stream()
-                .filter(p -> p.getDesign().equalsIgnoreCase(product.getDesign()) && !p.getId().equals(product.getId())).toList());
+                .filter(p -> p.getDesign().equalsIgnoreCase(product.getDesign()) && Objects.equals(p.getProductType(), product.getProductType())
+                        && Objects.equals(p.getBrand(), product.getBrand()) && !p.getId().equals(product.getId())).toList());
         model.addAttribute("movements", movements.findByProductIdOrderByIdDesc(product.getId(), Limit.of(50)));
         return "product";
     }
@@ -110,8 +123,8 @@ class ProductController {
     String editForm(@PathVariable String code, Model model) {
         Product p = catalog.product(code);
         return form(model, p, p.getCategory().getId(),
-                new ProductInput(p.getDesign(), p.getUnit(), p.getSalePrice(), p.getReorderLevel(), p.isActive(),
-                        p.getSize(), p.getColor(), p.getBrand(), p.getOrigin(), p.getFixedCost(), p.getProfitPercent()));
+                new ProductInput(ownName(p), p.getUnit(), p.getSalePrice(), p.getReorderLevel(), p.isActive(),
+                        p.getSize(), p.getColor(), p.getBrand(), p.getOrigin(), p.getFixedCost(), p.getProfitPercent(), p.getProductType()));
     }
 
     @PostMapping("/products/{code}/edit")
@@ -170,6 +183,11 @@ class ProductController {
         return "redirect:/categories";
     }
 
+    /** Empty when the item is named after its type, so the name follows if the type is changed. */
+    private static String ownName(Product p) {
+        return p.getDesign().equals(p.getProductType()) ? "" : p.getDesign();
+    }
+
     private Optional<Supplier> supplierOf(Product product) {
         return Optional.ofNullable(product.getSupplierId()).flatMap(suppliers::findById);
     }
@@ -182,6 +200,7 @@ class ProductController {
         model.addAttribute("usualProfit", pricing.get().getProfitPercent());
         model.addAttribute("origins", Origin.values());
         model.addAttribute("suppliers", suppliers.findAllByOrderByName());
+        model.addAttribute("types", products.types().stream().filter(t -> product == null || t.categoryId().equals(categoryId)).toList());
         model.addAttribute("brands", products.brands());
         model.addAttribute("colors", products.colors());
         model.addAttribute("sizes", products.sizes());
@@ -191,7 +210,7 @@ class ProductController {
 
     record ProductParams(String name, String unit, BigDecimal salePrice, BigDecimal reorderLevel, String size,
                          String color, String brand, Origin origin, BigDecimal fixedCost,
-                         BigDecimal profitPercent) {
+                         BigDecimal profitPercent, String type) {
         ProductInput input(boolean active) {
             return input(active, salePrice);
         }
@@ -203,7 +222,7 @@ class ProductController {
 
         private ProductInput input(boolean active, BigDecimal price) {
             return new ProductInput(name, unit, price, reorderLevel == null ? BigDecimal.ZERO : reorderLevel, active,
-                    size, color, brand, origin, fixedCost, profitPercent);
+                    size, color, brand, origin, fixedCost, profitPercent, type);
         }
     }
 }

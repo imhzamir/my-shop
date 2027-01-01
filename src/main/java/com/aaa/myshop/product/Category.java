@@ -19,9 +19,9 @@ public class Category {
         this.code = code;
     }
 
-    /** Hands out the next product code, such as BATIK3PC-ISLA-001; supplierCode may be null. Call only while holding the row lock. */
+    /** Hands out the next product code, such as BATIK3PC-ISLA-001. Call only while holding the row lock. */
     String takeProductCode(String supplierCode) {
-        return "%s-%03d".formatted(supplierCode == null ? code : code + "-" + supplierCode, nextNumber++);
+        return "%s-%s-%03d".formatted(code, supplierCode, nextNumber++);
     }
 
     void rename(String name) {

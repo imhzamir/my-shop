@@ -151,7 +151,7 @@ public class AnalyticsService {
 
     /** The product details that sales can be grouped by. */
     public enum Detail {
-        CATEGORY("Category", "c.name"), DESIGN("Item", "p.design"), BRAND("Brand", "p.brand"), SIZE("Size", "p.size"),
+        CATEGORY("Category", "c.name"), TYPE("Type", "p.product_type"), DESIGN("Item", "p.design"), BRAND("Brand", "p.brand"), SIZE("Size", "p.size"),
         COLOR("Colour", "p.color"),
         ORIGIN("Local or foreign", "case p.origin when 'LOCAL' then 'Local' when 'FOREIGN' then 'Foreign' end");
 

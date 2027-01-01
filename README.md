@@ -67,15 +67,26 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
 ## First steps
 
 1. **Products > Categories**: add a category. Its code is made from the name: Batik 3 pc gets `BATIK3PC`.
-2. **Products > Add product**: it gets the next code in its category, such as `BATIK3PC-001`, or `BATIK3PC-ISLA-001` with a supplier. Codes never change.
+2. **Products > Add product**: it gets a code made of its category, its supplier and the next number, such as
+   `BATIK3PC-ISLA-001` for Islampur Fabrics. Codes never change; products from before suppliers were needed keep theirs.
 3. **Purchases > New purchase**: enter what you buy. For goods already on the shelf, use the supplier "Opening stock".
 4. **Labels**: print QR labels on A4 or on a 50 × 30 mm label printer.
 5. **New sale**: scan the label with a USB or Bluetooth scanner (it types the code and presses Enter), or type a name.
 
+## Category, type, brand and supplier
+
+For American Eagle jeans from Islampur Fabrics, choose the category **Pant**, the type **Jeans** and the brand **American
+Eagle**. With no item name, the type is the name: "Jeans, American Eagle, Blue, 32", code `PANT-ISLA-001`.
+
+- **Type** is the kind within a category. It is not in the code, so it can be corrected later. Products can be searched
+  and filtered by it, and **Reports** can group by it.
+- **The supplier in a code is always right:** a product can only be bought from the supplier in its code. Add the same item
+  from someone else as a product of its own. "Opening stock" and an empty supplier are still possible on a purchase.
+
 ## Sizes, colours and batches
 
 - **A different item gets its own code.** Add product takes several sizes and colours at once (`M, L, XL` and
-  `White, Navy` make six products). Brand and local/foreign can be set too; all of them are filters and report groups.
+  `White, Navy` make six products). Type, brand and local/foreign can be set too; all of them are filters and report groups.
 - **The same item bought again is a new batch.** Every purchase line makes the next batch of its product, such as
   `PANJ-001-02`, with its own date, supplier, cost and, if you like, its own sale price.
 - **Every purchase entry has a unique code.** It is shown while you enter the purchase and is never used again.
@@ -165,7 +176,7 @@ docker compose exec -T db pg_restore -U myshop -d myshop --clean --if-exists --s
 
 Liquibase creates and upgrades the schema at startup; Hibernate only validates it. Changesets are in
 `src/main/resources/db/changelog/changes/` and run in file name order. To change the schema, add a new file such as
-`016-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
+`017-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
 
 ## Test
 

@@ -44,7 +44,7 @@ class DuesTest {
             jdbc.update("delete from " + t);
         }
         today = LocalDate.now(clock);
-        rice = catalog.addProduct(catalog.addCategory("Rice", "RICE").getId(),
+        rice = catalog.addProduct(catalog.addCategory("Rice", "RICE").getId(), "Karwan Bazar",
                 new ProductInput("Miniket", "kg", d("100"), d("0"), true)).getCode();
         purchases.create(today.minusDays(200), null, null, List.of(new Line(rice, d("1000"), d("60"))));
     }

@@ -36,7 +36,7 @@
 </div>
 
 <datalist th:fragment="catalog(cost)" id="catalog">
-  <option th:each="p : ${products}" th:value="${p.code}" th:label="${p.name}" th:data-name="${p.name}" th:data-unit="${p.unit}"
+  <option th:each="p : ${products}" th:value="${p.code}" th:label="${p.name}" th:data-name="${p.name}" th:data-type="${p.productType}" th:data-supplier="${cost and supplierNames != null and p.supplierId != null ? supplierNames[p.supplierId] : null}" th:data-unit="${p.unit}"
           th:data-stock="${p.stockQty}" th:data-origin="${p.origin?.label}" th:data-sale="${cost ? p.salePrice : null}" th:data-fixed="${cost ? (p.fixedCost ?: usualFixedCost) : null}" th:data-profit="${cost ? (p.profitPercent ?: usualProfit) : null}" th:data-next="${cost ? p.nextBatchCode : null}" th:data-cost="${admin ? p.avgCost : null}"
           th:data-price="${cost ? (latestPrices == null ? '' : latestPrices[p.id]) : p.salePrice}"></option>
 </datalist>

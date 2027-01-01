@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${product.name}, ~{::main})}">
 <body>
 <main th:with="p=${product}">
-  <div class="head"><div><h1 th:text="${p.name}"></h1><p class="muted"><span th:text="|${p.code}, ${p.category.name}${p.origin == null ? '' : ', ' + p.origin.label.toLowerCase()}|"></span><span th:if="${admin and supplier != null}">, from <a th:href="@{/suppliers/{id}(id=${supplier.id})}" th:text="${supplier.name}"></a></span> <span class="tag" th:unless="${p.active}">Inactive</span></p></div>
+  <div class="head"><div><h1 th:text="${p.name}"></h1><p class="muted"><span th:text="|${p.code}, ${p.category.name}${p.productType == null ? '' : ' › ' + p.productType}${p.origin == null ? '' : ', ' + p.origin.label.toLowerCase()}|"></span><span th:if="${admin and supplier != null}">, from <a th:href="@{/suppliers/{id}(id=${supplier.id})}" th:text="${supplier.name}"></a></span> <span class="tag" th:unless="${p.active}">Inactive</span></p></div>
     <span class="actions" th:if="${admin}"><a class="btn primary" th:if="${p.active}" th:href="@{/purchases/new(code=${p.code},supplier=${p.supplierId})}">Buy more</a><a class="btn" th:href="@{/products/{c}/edit(c=${p.code})}">Edit</a>
     <details class="pop"><summary class="btn">More</summary><div class="menu"><a th:href="@{/products/new(like=${p.code})}">Add size or colour</a><a th:href="@{/adjustments(code=${p.code})}">Adjust stock</a></div></details></span></div>
   <div class="product">
@@ -40,7 +40,7 @@
   </section>
   <details class="card fold" th:if="${admin}">
     <summary><h2>Stock history</h2><svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></summary>
-    <p class="empty" th:if="${movements.empty}">No stock yet. <a th:href="@{/purchases/new(code=${p.code})}">Record a purchase</a>.</p>
+    <p class="empty" th:if="${movements.empty}">No stock yet. <a th:href="@{/purchases/new(code=${p.code},supplier=${p.supplierId})}">Record a purchase</a>.</p>
     <div class="scroll" th:unless="${movements.empty}"><table>
       <thead><tr><th>Date</th><th>Type</th><th>Batch</th><th class="n">Change</th><th class="n">Balance</th><th class="n">Value at cost</th><th>Details</th><th>By</th></tr></thead>
       <tbody><tr th:each="m : ${movements}"><td th:text="${#temporals.format(m.movementDate, 'd MMM yyyy')}"></td><td th:text="${m.type.label}"></td><td th:text="${m.batches}"></td>

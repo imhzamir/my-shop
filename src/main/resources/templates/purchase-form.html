@@ -4,6 +4,7 @@
 <main>
   <h1>New purchase</h1>
   <p class="muted lead">Sale price = buying price + fixed cost + your profit. You can change any of them here.</p>
+  <p class="notice bad" th:unless="${parts == null}">These products are from different suppliers. Record one purchase for each: <span th:each="x, i : ${parts}"><a th:href="@{/purchases/new(code=${x.codes},qty=${x.quantities},supplier=${x.supplier})}" th:text="|${x.name} (${x.codes.size()})|"></a><span th:unless="${i.last}">, </span></span>.</p>
   <datalist th:replace="~{parts :: catalog(true)}"></datalist>
   <form method="post" th:action="@{/purchases}" class="trade" data-trade="purchase">
     <section th:replace="~{parts :: lines('Buying price (৳)', true)}"></section>
