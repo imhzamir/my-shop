@@ -291,6 +291,7 @@ td input[type=number] { width: 7.5rem; text-align: right; }
 .label-tag .info b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .label-tag .look { display: flex; align-items: center; justify-content: flex-end; gap: 1mm; white-space: nowrap; }
 .label-tag .look span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.label-tag .brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label-tag .look .size { flex: none; max-width: 100%; padding: .2mm 1.2mm; border: .35mm solid #000; border-radius: .8mm; font-size: 1.2em; font-weight: 800; }
 .label-tag .price { min-width: 0; font-size: calc(var(--price) * var(--fit, 1) * var(--w, 1)); line-height: 1; font-weight: 800; white-space: nowrap; }
 .label-tag .lcode { grid-column: 1 / -1; min-width: 0; font-size: calc(var(--code) * var(--w, 1)); line-height: 1; font-weight: 700; text-align: center; white-space: nowrap; }

@@ -21,7 +21,8 @@
     <div class="code-img" th:utext="${l.svg}"></div>
     <div class="info" th:with="p=${l.product}">
       <b th:text="${p.design}"></b>
-      <div class="look" th:unless="${p.details.isEmpty()}"><span class="size" th:if="${p.size}" th:text="${p.size}"></span><span th:if="${p.color != null or p.brand != null}" th:text="|${p.color ?: ''}${p.color != null and p.brand != null ? ', ' : ''}${p.brand ?: ''}|"></span></div>
+      <div class="look" th:if="${p.size != null or p.color != null}"><span class="size" th:if="${p.size}" th:text="${p.size}"></span><span th:if="${p.color}" th:text="${p.color}"></span></div>
+      <span class="brand-name" th:if="${p.brand}" th:text="${p.brand}"></span>
       <span class="price" th:text="${@bdt.money(l.price)}"></span>
     </div>
     <div class="lcode" th:text="${l.code}"></div>

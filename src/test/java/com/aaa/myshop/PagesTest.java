@@ -148,6 +148,13 @@ class PagesTest {
     }
 
     @Test
+    void theBrandHasItsOwnLineOnALabel() throws Exception {
+        String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANT-ISLA-001", "1"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("<span>Blue</span>", "<span class=\"brand-name\">American Eagle</span>");
+    }
+
+    @Test
     void purchaseAddsTheFixedCostAndThirtyPercent() throws Exception {
         mvc.perform(post("/products").with(user("admin").roles("ADMIN")).with(csrf()).param("categoryId", "1").param("supplier", "Gausia Wholesale").param("name", "No price yet")
                 .param("unit", "pcs").param("salePrice", "")).andExpect(status().is3xxRedirection());
