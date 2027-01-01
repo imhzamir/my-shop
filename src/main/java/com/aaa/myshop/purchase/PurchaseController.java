@@ -67,7 +67,7 @@ class PurchaseController {
         }
         try {
             fillPrices(form);
-            Purchase p = service.create(form.getDate(), form.getParty(), form.getPhone(), form.getNote(), form.toLines());
+            Purchase p = service.create(form.getDate(), form.getParty(), form.getPhone(), form.getNote(), form.toLines(), form.getWallet());
             flash.addFlashAttribute("message", p.getNumber() + " saved and stock updated.");
             return "redirect:/purchases/" + p.getId();
         } catch (BusinessException e) {

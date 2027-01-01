@@ -255,6 +255,8 @@ function startTrade(form) {
   }
 
   const online = () => !!$('online')?.checked;
+  const payBy = form.elements.wallet, second = $('other-amount');
+  const way = () => payBy ? payBy.selectedOptions[0].text : 'Cash';
   function update() {
     let subtotal = 0;
     rows.forEach((r, i) => {
@@ -306,10 +308,12 @@ function startTrade(form) {
       $('customer-label').textContent = 'Customer';
     } else if ($('cash')) {
       const cash = $('cash').value;
-      const back = Number(cash) - total;
+      const other = Number(second?.value || 0);
+      const back = Number(cash) + other - total;
       const credit = cash !== '' && back < -0.004;
-      $('change').textContent = cash === '' ? '' : credit ? `${taka(-back)} stays due.${$('customer').value.trim() ? '' : ' Choose the customer below.'}` : `Give back ${taka(back)}`;
+      $('change').textContent = cash === '' ? !other ? '' : other - total > 0.004 ? 'The second part is more than the bill.' : `The rest, ${taka(total - other)}, is paid by ${way()}.` : credit ? `${taka(-back)} stays due.${$('customer').value.trim() ? '' : ' Choose the customer below.'}` : `Give back ${taka(back)}`;
       $('change').classList.toggle('on-credit', credit);
+      $('cash-label').textContent = `${way()} received (৳)`;
       $('customer').required = credit;
       $('customer-label').textContent = credit ? 'Customer (needed for a due)' : 'Customer (optional)';
     }
@@ -382,7 +386,7 @@ function startTrade(form) {
   $('add').addEventListener('click', submitScan);
   if (isSale) whileTyping(scan, async (text, current) => { const page = await ask(form.dataset.products, text); if (current()) { read(page); fill('catalog', page); } });
   $('discount')?.addEventListener('input', update);
-  $('cash')?.addEventListener('input', update);
+  for (const field of [$('cash'), second, payBy]) field?.addEventListener('input', update);
   $('all-credit')?.addEventListener('click', () => { $('cash').value = 0; update(); $('customer').focus(); });
   // Store or online: fields of the other kind are hidden and not sent.
   function chooseChannel() {
@@ -391,7 +395,7 @@ function startTrade(form) {
       box.hidden = 'online' in box.dataset !== on;
       box.querySelectorAll('input, select').forEach(field => { field.disabled = box.hidden; });
     });
-    $('cash-label').textContent = on ? 'Advance paid (৳)' : 'Cash received (৳)';
+    if (on) $('cash-label').textContent = 'Advance paid (৳)';
     $('cash').placeholder = on ? '0.00' : 'Paid in full';
     $('phone-label').textContent = on ? 'Phone' : 'Phone (optional)';
     $('phone').required = on;

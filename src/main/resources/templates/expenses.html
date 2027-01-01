@@ -8,6 +8,7 @@
     <div class="row">
       <label>Type <select name="type"><option th:each="t : ${types}" th:text="${t}" th:value="${t}" th:selected="${t == type}"></option></select></label>
       <label>Amount (৳) <input name="amount" type="number" min="0.01" step="0.01" required th:value="${amount}"></label>
+      <label th:replace="~{parts :: wallet('Paid from', 'wallet', ${wallet})}"></label>
       <label>Note (optional) <input name="note" maxlength="250" th:value="${note}"></label>
       <label>Date <input name="date" type="date" required th:max="${today}" th:value="${today}"></label>
     </div>

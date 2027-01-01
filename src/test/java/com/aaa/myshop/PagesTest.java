@@ -44,7 +44,7 @@ class PagesTest {
             "/purchases/new?code=DRESSES-GAUS-001&code=DRESSES-GAUS-002&qty=5&qty=6", "/adjustments", "/adjustments?code=DRESSES-GAUS-001",
             "/expenses", "/users", "/users/1", "/settings", "/suppliers", "/suppliers?q=islampur", "/suppliers/1", "/suppliers/2", "/suppliers/3", "/purchases/14", "/purchases/new?supplier=1", "/batches", "/batches?q=panjabi&origin=LOCAL&category=1", "/products/PANJ-ISLA-001", "/products/new?like=PANJ-ISLA-001",
             "/products?q=panjabi 42&size=42&color=White&origin=LOCAL&brand=", "/reports?by=SIZE&period=year", "/reports?by=TYPE&period=year", "/products/PANT-ISLA-001", "/products/PANT-ISLA-001/edit", "/reports?by=ORIGIN&from=2020-01-01&to=2100-01-01",
-            "/customers", "/customers?due=true&q=karim", "/customers/1", "/sales/new?customer=1", "/account", "/labels", "/labels?purchase=1", "/labels?code=DRESSES-GAUS-001",
+            "/cash", "/cash?day=2001-01-01", "/cash?day=2100-01-01", "/cash/count", "/customers", "/customers?due=true&q=karim", "/customers/1", "/sales/new?customer=1", "/account", "/labels", "/labels?purchase=1", "/labels?code=DRESSES-GAUS-001",
             "/reports/products.csv?from=2020-01-01&to=2100-01-01"})
     void pageRenders(String url) throws Exception {
         mvc.perform(get(url).with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
@@ -102,6 +102,25 @@ class PagesTest {
         mvc.perform(post("/purchases").with(admin).with(csrf()).param("party", "Gausia Wholesale").param("lines[0].code", "PANT-ISLA-001")
                 .param("lines[0].quantity", "1").param("lines[0].price", "900")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("is from Islampur Fabrics")));
+    }
+
+    @Test
+    void aBillPaidInTwoWaysAndTheCashBook() throws Exception {
+        var admin = user("admin").roles("ADMIN");
+        String bill = mvc.perform(post("/sales").with(admin).with(csrf()).param("wallet", "NAGAD").param("otherWallet", "BANK").param("otherAmount", "50").param("received", "3000")
+                .param("lines[0].code", "DRESSES-GAUS-003").param("lines[0].quantity", "1").param("lines[0].price", "850")).andReturn().getResponse().getRedirectedUrl();
+        mvc.perform(get(bill).with(admin)).andExpect(content().string(containsString("Nagad ৳800.00"))).andExpect(content().string(containsString("Bank ৳50.00")));
+        // An error keeps what was chosen.
+        mvc.perform(post("/sales").with(admin).with(csrf()).param("wallet", "NAGAD").param("otherWallet", "NAGAD").param("otherAmount", "50")
+                        .param("lines[0].code", "DRESSES-GAUS-003").param("lines[0].quantity", "1").param("lines[0].price", "850"))
+                .andExpect(content().string(containsString("Choose two different ways to pay."))).andExpect(content().string(containsString("value=\"NAGAD\" selected=\"selected\"")));
+        mvc.perform(post("/purchases").with(admin).with(csrf()).param("wallet", "").param("lines[0].code", "DRESSES-GAUS-003")
+                .param("lines[0].quantity", "1").param("lines[0].price", "641")).andExpect(status().is3xxRedirection());
+        mvc.perform(post("/expenses").with(admin).with(csrf()).param("type", "Rent").param("amount", "77").param("wallet", "NAGAD")).andExpect(flash().attributeExists("message"));
+        mvc.perform(post("/cash/move").with(admin).with(csrf()).param("from", "BANK").param("to", "").param("amount", "99")).andExpect(flash().attribute("message", "Money moved."));
+        mvc.perform(post("/cash/start").with(admin).with(csrf()).param("CASH", "1")).andExpect(flash().attribute("error", "The cash book is already started."));
+        mvc.perform(get("/cash").with(admin)).andExpect(content().string(containsString("Owner took out"))).andExpect(content().string(containsString("৳77.00")))
+                .andExpect(content().string(containsString(bill))).andExpect(content().string(not(containsString("৳641.00"))));
     }
 
     @Test

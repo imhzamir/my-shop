@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Count cash', ~{::main})}">
+<body>
+<main>
+  <h1>Count cash</h1>
+  <p class="muted lead">Count all the money in the drawer when the shop closes, and type what you counted.</p>
+  <p class="card" th:if="${started == null}" th:text="${admin ? 'The cash book is not started yet. Start it under Cash book.' : 'The cash book is not started yet. Ask an admin to start it.'}"></p>
+  <th:block th:unless="${started == null}">
+    <form class="card form" method="post" th:action="@{/cash/count}">
+      <div class="row">
+        <th:block th:if="${admin}"><label th:replace="~{parts :: wallet('What did you count?', 'wallet', null)}"></label></th:block>
+        <label>Counted money (৳) <input name="counted" type="number" min="0" step="0.01" required autofocus autocomplete="off"></label>
+        <label>Note (optional) <input name="note" maxlength="250"></label>
+      </div>
+      <div class="actions"><button class="btn primary">Save count</button></div>
+    </form>
+    <section class="card" th:unless="${counts.empty}">
+      <h2>Counted today</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Time</th><th>By</th><th>Note</th><th class="n">Counted cash</th></tr></thead>
+        <tbody><tr th:each="c : ${counts}"><td th:text="${#temporals.format(c.at, 'h:mm a')}"></td><td th:text="${c.by}"></td><td th:text="${c.note}"></td><td class="n" th:text="${@bdt.money(c.counted)}"></td></tr></tbody>
+      </table></div>
+      <p class="muted">A mistake? Count again. The last count is the one that stands.</p>
+    </section>
+  </th:block>
+</main>
+</body>
+</html>

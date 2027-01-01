@@ -1,5 +1,6 @@
 package com.aaa.myshop.config;
 
+import com.aaa.myshop.cash.*;
 import com.aaa.myshop.customer.CustomerService;
 import com.aaa.myshop.expense.*;
 import com.aaa.myshop.product.*;
@@ -30,15 +31,16 @@ class DemoData implements ApplicationRunner {
     private final SaleService sales;
     private final OnlineOrderService orders;
     private final StockService stock;
-    private final ExpenseRepository expenses;
+    private final ExpenseService expenses;
     private final ProductRepository products;
     private final UserService users;
     private final CustomerService customers;
+    private final CashService cash;
     private final Clock clock;
 
     DemoData(CatalogService catalog, PurchaseService purchases, SaleService sales, OnlineOrderService orders, StockService stock,
-             ExpenseRepository expenses, ProductRepository products, UserService users,
-             CustomerService customers, Clock clock) {
+             ExpenseService expenses, ProductRepository products, UserService users,
+             CustomerService customers, CashService cash, Clock clock) {
         this.catalog = catalog;
         this.purchases = purchases;
         this.sales = sales;
@@ -48,6 +50,7 @@ class DemoData implements ApplicationRunner {
         this.products = products;
         this.users = users;
         this.customers = customers;
+        this.cash = cash;
         this.clock = clock;
     }
 
@@ -81,6 +84,7 @@ class DemoData implements ApplicationRunner {
         Random random = new Random(7);
         LocalDate today = LocalDate.now(clock);
         LocalDate start = today.minusDays(120);
+        cash.start(start, Map.of(Wallet.CASH, BigDecimal.valueOf(250_000), Wallet.BKASH, BigDecimal.valueOf(12_000), Wallet.BANK, BigDecimal.valueOf(60_000)));
         Map<String, Long> categoryIds = new HashMap<>();
         for (Item i : ITEMS) {
             categoryIds.computeIfAbsent(i.category(), name -> catalog.addCategory(name).getId());
@@ -111,11 +115,11 @@ class DemoData implements ApplicationRunner {
             }
             sell(day, random, byCode);
             if (day.getDayOfMonth() == 1) {
-                expenses.save(new Expense(day, "Rent", new BigDecimal("6000"), null));
-                expenses.save(new Expense(day, "Electricity", new BigDecimal("1450"), null));
+                expenses.add(day, "Rent", new BigDecimal("6000"), null, Wallet.BANK);
+                expenses.add(day, "Electricity", new BigDecimal("1450"), null, Wallet.BKASH);
             }
             if (n % 14 == 5) {
-                expenses.save(new Expense(day, "Transport", new BigDecimal("350"), "Van fare"));
+                expenses.add(day, "Transport", new BigDecimal("350"), "Van fare", Wallet.CASH);
             }
         }
         String dress = catalog.search("cotton dress").getFirst().getCode();
@@ -132,6 +136,11 @@ class DemoData implements ApplicationRunner {
         stock.adjust(top, BigDecimal.valueOf(3), false, "Stained in delivery");
         variants(today, categoryIds.get("Dresses"));
         online(today);
+
+        // Counted last night, with 50 taka missing.
+        LocalDate yesterday = today.minusDays(1);
+        BigDecimal drawer = cash.day(yesterday).getFirst().getClosing();
+        cash.count(yesterday, Wallet.CASH, drawer.subtract(BigDecimal.valueOf(50)), null);
     }
 
     /** One online order for each step. */

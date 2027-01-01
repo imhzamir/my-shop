@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Cash book', ~{::main})}">
+<body>
+<main>
+  <th:block th:if="${started == null}">
+    <h1>Cash book</h1>
+    <p class="muted lead">It shows how much money should be in the drawer, in bKash, in Nagad and in the bank.</p>
+    <form class="card form" method="post" th:action="@{/cash/start}">
+      <h2>How much do you have right now?</h2>
+      <div class="row">
+        <label>Cash in the drawer (৳) <input name="CASH" type="number" min="0" step="0.01" required></label>
+        <label>bKash (৳) <input name="BKASH" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <label>Nagad (৳) <input name="NAGAD" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <label>Bank (৳) <input name="BANK" type="number" min="0" step="0.01" placeholder="0.00"></label>
+      </div>
+      <p class="muted">Every sale, payment, purchase and expense you enter after this is added by itself. What you entered before is not.</p>
+      <div class="actions"><button class="btn primary">Start the cash book</button></div>
+    </form>
+  </th:block>
+  <th:block th:unless="${started == null}">
+    <div class="head"><h1>Cash book</h1><a class="btn primary" th:href="@{/cash/count}">Count cash</a></div>
+    <p class="notice warn" th:if="${missed != null}" th:text="|Cash was not counted on ${#temporals.format(missed, 'd MMM yyyy')}. Count it now to find a mistake early.|"></p>
+    <section class="kpis" aria-label="Money now">
+      <div class="card tile" th:each="b : ${balances}"><span class="label" th:text="|${b.wallet.label} now|"></span><span class="value" th:text="${@bdt.money(b.amount)}"></span></div>
+    </section>
+    <div class="reveals"><details class="reveal"><summary class="btn">Move money</summary>
+      <form class="card form" method="post" th:action="@{/cash/move}">
+        <p class="muted">For money you take home or put in, and for cash you put in the bank. It is never an expense or a profit.</p>
+        <div class="row">
+          <label>From <select name="from"><option th:each="w : ${wallets}" th:value="${w.name()}" th:text="${w.label}"></option><option value="">Owner</option></select></label>
+          <label>To <select name="to"><option value="">Owner</option><option th:each="w : ${wallets}" th:value="${w.name()}" th:text="${w.label}"></option></select></label>
+          <label>Amount (৳) <input name="amount" type="number" min="0.01" step="0.01" required></label>
+          <label>Note (optional) <input name="note" maxlength="250"></label>
+        </div>
+        <div class="actions"><button class="btn primary">Save</button></div>
+      </form></details></div>
+
+    <section class="card">
+      <div class="head"><h2 th:text="${day == today ? 'Today, ' : ''} + ${#temporals.format(day, 'd MMM yyyy')}"></h2>
+        <form class="actions" method="get" th:action="@{/cash}">
+          <a class="btn" th:if="${day > started}" th:href="@{/cash(day=${day.minusDays(1)})}">Day before</a>
+          <input class="day" type="date" name="day" aria-label="Day" required th:value="${day}" th:min="${started}" th:max="${today}"><button class="btn">Show</button>
+          <a class="btn" th:if="${day < today}" th:href="@{/cash(day=${day.plusDays(1)})}">Day after</a></form></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Where</th><th class="n">Opening</th><th class="n">In</th><th class="n">Out</th><th class="n">Short or extra</th><th class="n">Closing</th></tr></thead>
+        <tbody><tr th:each="r : ${rows}"><td th:text="${r.wallet.label}"></td><td class="n" th:text="${@bdt.money(r.opening)}"></td><td class="n" th:text="${@bdt.money(r.in)}"></td><td class="n" th:text="${@bdt.money(r.out)}"></td>
+          <td class="n" th:text="${r.difference.signum() == 0 ? '' : @bdt.money(r.difference)}"></td><td class="n"><strong th:text="${@bdt.money(r.closing)}"></strong></td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="card">
+      <h2>Money in and out</h2>
+      <p class="empty" th:if="${entries.empty}">Nothing on this day.</p>
+      <div class="scroll" th:unless="${entries.empty}"><table>
+        <thead><tr><th>Entry</th><th>Details</th><th>Where</th><th>By</th><th class="n">In</th><th class="n">Out</th><th></th></tr></thead>
+        <tbody><tr th:each="e : ${entries}">
+          <td><span th:text="${e.kind.name() == 'OWNER' ? (e.amount.signum() > 0 ? 'Owner put in' : 'Owner took out') : e.kind.label}"></span> <a class="code" th:if="${e.number != null}" th:href="@{${e.link}}" th:text="${e.number}"></a></td>
+          <td><a th:if="${e.number == null and e.link != null}" th:href="@{${e.link}}" th:text="${e.note}"></a><span th:unless="${e.number == null and e.link != null}" th:text="${e.note}"></span></td>
+          <td th:text="${e.wallet.label}"></td><td th:text="${e.by}"></td>
+          <td class="n" th:text="${e.amount.signum() > 0 ? @bdt.money(e.amount) : ''}"></td><td class="n" th:text="${e.amount.signum() < 0 ? @bdt.money(e.amount.negate()) : ''}"></td>
+          <td class="n"><form class="inline" th:if="${e.open}" method="post" th:action="@{/cash/moves/{r}/cancel(r=${e.ref})}" data-confirm="Cancel this? The money is put back today."><button class="link danger">Cancel</button></form></td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="card">
+      <h2>Latest counts</h2>
+      <p class="empty" th:if="${counts.empty}">Not counted yet. Count the drawer when the shop closes.</p>
+      <div class="scroll" th:unless="${counts.empty}"><table>
+        <thead><tr><th>Day</th><th>Counted</th><th>By</th><th>Note</th><th class="n">Should be</th><th class="n">Counted money</th><th class="n">Short or extra</th></tr></thead>
+        <tbody><tr th:each="c : ${counts}"><td class="code"><a th:href="@{/cash(day=${c.day})}" th:text="${#temporals.format(c.day, 'd MMM yyyy')}"></a></td><td th:text="${c.wallet.label}"></td><td th:text="${c.by}"></td><td th:text="${c.note}"></td>
+          <td class="n" th:text="${@bdt.money(c.expected)}"></td><td class="n" th:text="${@bdt.money(c.counted)}"></td><td class="n" th:text="${c.difference.signum() == 0 ? 'Right' : @bdt.money(c.difference)}"></td></tr></tbody>
+      </table></div>
+    </section>
+  </th:block>
+</main>
+</body>
+</html>

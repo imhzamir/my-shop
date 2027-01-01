@@ -1,5 +1,6 @@
 package com.aaa.myshop.purchase;
 
+import com.aaa.myshop.cash.*;
 import com.aaa.myshop.common.*;
 import com.aaa.myshop.product.*;
 import com.aaa.myshop.stock.*;
@@ -19,14 +20,16 @@ public class PurchaseService {
     private final ProductRepository products;
     private final StockService stock;
     private final SupplierService suppliers;
+    private final CashService cash;
     private final Clock clock;
 
     PurchaseService(PurchaseRepository purchases, ProductRepository products, StockService stock,
-                    SupplierService suppliers, Clock clock) {
+                    SupplierService suppliers, CashService cash, Clock clock) {
         this.purchases = purchases;
         this.products = products;
         this.stock = stock;
         this.suppliers = suppliers;
+        this.cash = cash;
         this.clock = clock;
     }
 
@@ -34,9 +37,14 @@ public class PurchaseService {
         return create(date, supplier, null, note, entered);
     }
 
-    /** Each line becomes a new batch of its product, with its own cost. A new supplier name is added to the suppliers.
-     *  The buying price and the fixed cost of a line together are the cost price of each item. */
     public Purchase create(LocalDate date, String supplier, String supplierPhone, String note, List<Line> entered) {
+        return create(date, supplier, supplierPhone, note, entered, Wallet.CASH);
+    }
+
+    /** Each line becomes a new batch of its product, with its own cost. A new supplier name is added to the suppliers.
+     *  The buying price and the fixed cost of a line together are the cost price of each item.
+     *  from: what paid the supplier; null if no money was paid, as for opening stock. */
+    public Purchase create(LocalDate date, String supplier, String supplierPhone, String note, List<Line> entered, Wallet from) {
         LocalDate day = Check.notFuture(date, LocalDate.now(clock));
         Purchase purchase = new Purchase(day, Check.optional(supplier, "Supplier", 120),
                 suppliers.named(supplier, supplierPhone),
@@ -66,6 +74,9 @@ public class PurchaseService {
                     item.getProduct().getStockQty(), item.getBatch().getNumber(),
                     purchase.getNumber(), purchase.getSupplier());
         }
+        if (from != null && !"Opening stock".equalsIgnoreCase(purchase.getSupplier())) {
+            cash.record(MoneyKind.PURCHASE, purchase.getId(), from, day, purchase.getTotal().negate(), purchase.getSupplier());
+        }
         return purchase;
     }
 
@@ -94,5 +105,6 @@ public class PurchaseService {
                     item.getBatch().costOf(item.getQuantity()).negate(), item.getProduct().getStockQty(), item.getBatch().getNumber(), purchase.getNumber(), null);
         }
         purchase.markVoided(CurrentUser.name());
+        cash.reverse(MoneyKind.PURCHASE, id);
     }
 }

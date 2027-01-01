@@ -14,9 +14,13 @@
       <dl class="totals"><div class="grand"><dt>To pay</dt><dd id="total">৳0.00</dd></div><div class="muted" id="before-discount" hidden><dt>Before discount</dt><dd id="subtotal">৳0.00</dd></div><div class="muted" id="with-delivery" hidden><dt>With delivery</dt><dd id="delivery">৳0.00</dd></div></dl>
       <label>Discount (৳) <input id="discount" name="discount" type="number" min="0" step="0.01" th:value="${form.discount}" placeholder="0.00"></label>
       <label data-online>Delivery charge (৳) <input id="delivery-charge" name="deliveryCharge" type="number" min="0" step="0.01" th:value="${form.deliveryCharge}" placeholder="0.00"></label>
+      <label th:replace="~{parts :: wallet('Paid by', 'wallet', ${form.wallet})}"></label>
       <div><label for="cash" id="cash-label">Cash received (৳)</label><input id="cash" name="received" type="number" min="0" step="0.01" th:value="${form.received}" placeholder="Paid in full">
         <button type="button" class="link" id="all-credit" data-store>Keep it all as due</button>
         <p id="change" class="muted" aria-live="polite"></p></div>
+      <details class="reveal" id="two-ways" data-store th:if="${wallets != null}" th:open="${form.otherAmount != null}"><summary class="link">Paid in two ways?</summary>
+        <div class="form"><label>Second part (৳) <input id="other-amount" name="otherAmount" type="number" min="0" step="0.01" th:value="${form.otherAmount}" placeholder="0.00"></label>
+        <label th:replace="~{parts :: wallet('Second part by', 'otherWallet', ${form.otherWallet})}"></label></div></details>
       <label><span id="customer-label">Customer (optional)</span> <input id="customer" name="party" maxlength="150" list="customers" autocomplete="off" th:value="${form.party}" placeholder="Name or phone"></label>
       <input type="hidden" id="customer-id" name="customerId" th:value="${form.customerId}">
       <p id="customer-due" class="muted" aria-live="polite" hidden></p>

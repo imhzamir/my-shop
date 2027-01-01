@@ -1,5 +1,6 @@
 package com.aaa.myshop.sale;
 
+import com.aaa.myshop.cash.*;
 import com.aaa.myshop.common.*;
 import com.aaa.myshop.customer.*;
 import com.aaa.myshop.product.*;
@@ -22,14 +23,16 @@ public class SaleService {
     private final ProductRepository products;
     private final StockService stock;
     private final CustomerService customers;
+    private final CashService cash;
     private final Clock clock;
 
     SaleService(SaleRepository sales, ProductRepository products, StockService stock, CustomerService customers,
-                Clock clock) {
+                CashService cash, Clock clock) {
         this.sales = sales;
         this.products = products;
         this.stock = stock;
         this.customers = customers;
+        this.cash = cash;
         this.clock = clock;
     }
 
@@ -39,6 +42,11 @@ public class SaleService {
 
     /** What an online order needs besides a buyer. charge is what the customer pays for delivery; null for free. */
     public record Delivery(String source, String address, BigDecimal charge) {
+    }
+
+    /** How the received money was paid. otherAmount is the part paid in a second way; null for none. */
+    public record Payment(Wallet by, Wallet other, BigDecimal otherAmount) {
+        public static final Payment CASH = new Payment(Wallet.CASH, null, null);
     }
 
     /** A sale that is paid in full. */
@@ -59,12 +67,17 @@ public class SaleService {
         return create(date, buyer, discount, received, soldBy, lines, maxDiscountPercent, null);
     }
 
+    public Sale create(LocalDate date, Buyer buyer, BigDecimal discount, BigDecimal received, String soldBy,
+                       List<Line> lines, Integer maxDiscountPercent, Delivery delivery) {
+        return create(date, buyer, discount, received, soldBy, lines, maxDiscountPercent, delivery, Payment.CASH);
+    }
+
     /**
      * delivery makes it an online order, null is a sale in the store. Then received is the advance, null for none, and
      * the courier collects the rest, so it is not a due. maxDiscountPercent is about the goods, not the delivery.
      */
     public Sale create(LocalDate date, Buyer buyer, BigDecimal discount, BigDecimal received, String soldBy,
-                       List<Line> lines, Integer maxDiscountPercent, Delivery delivery) {
+                       List<Line> lines, Integer maxDiscountPercent, Delivery delivery, Payment payment) {
         LocalDate day = Check.notFuture(date, LocalDate.now(clock));
         BigDecimal off = discount == null ? BigDecimal.ZERO.setScale(2) : Check.notNegative(discount, "Discount", 2);
         if (received != null) {
@@ -149,7 +162,24 @@ public class SaleService {
             stock.record(item.getProduct(), MovementType.SALE, day, item.getQuantity().negate(),
                     item.getCostAmount().negate(), balance, item.getBatches(), sale.getNumber(), sale.getCustomerName());
         }
+        recordMoney(sale, payment);
         return sale;
+    }
+
+    /** Puts what was paid into the cash book. Change given back is not in it: only the bill's own money is. */
+    private void recordMoney(Sale sale, Payment payment) {
+        Wallet by = payment.by() == null ? Wallet.CASH : payment.by();
+        BigDecimal other = payment.otherAmount() == null ? BigDecimal.ZERO : Check.notNegative(payment.otherAmount(), "The second part", 2);
+        if (other.signum() > 0) {
+            if (payment.other() == null || payment.other() == by) {
+                throw new BusinessException("Choose two different ways to pay.");
+            }
+            if (other.compareTo(sale.getPaidAmount()) > 0) {
+                throw new BusinessException("The second part is more than the bill.");
+            }
+            cash.record(MoneyKind.SALE, sale.getId(), payment.other(), sale.getSaleDate(), other, sale.getCustomerName());
+        }
+        cash.record(MoneyKind.SALE, sale.getId(), by, sale.getSaleDate(), sale.getPaidAmount().subtract(other), sale.getCustomerName());
     }
 
     /** A bill ready to show, with its products and batch numbers loaded. */
@@ -190,6 +220,7 @@ public class SaleService {
                     product.getStockQty(), numbers, sale.getNumber(), null);
         }
         sale.markVoided(CurrentUser.name());
+        cash.reverse(MoneyKind.SALE, sale.getId());
     }
 
     /** A parcel needs a name and a phone number. What is not typed comes from the customer's account. */

@@ -18,7 +18,7 @@
         <div class="actions"><button class="btn primary" th:text="|Mark as ${st.next.label.toLowerCase()}|"></button></div>
       </form>
       <form class="form" th:if="${admin and st.out}" method="post" th:action="@{/online/{id}/complete(id=${sale.id})}">
-        <div class="row"><label>Courier cost (৳) <input name="courierCost" type="number" min="0" step="0.01" required><small>What the courier took for this parcel. Enter 0 if nothing.</small></label></div>
+        <div class="row"><label>Courier cost (৳) <input name="courierCost" type="number" min="0" step="0.01" required><small>What the courier took for this parcel. Enter 0 if nothing.</small></label><label th:replace="~{parts :: wallet('Money goes into', 'wallet', null)}"></label></div>
         <div class="actions"><button class="btn" th:classappend="${st.next == null ? 'primary' : ''}" th:text="${sale.toCollect.signum() == 0 ? 'Complete the order' : 'Money received: ' + @bdt.money(sale.toCollect)}"></button></div>
       </form>
       <p class="muted" th:if="${!admin and st.name() == 'DELIVERED'}">An admin completes it when the money arrives.</p>
@@ -27,7 +27,7 @@
         <form class="inline" th:if="${admin and st.name() == 'COMPLETED'}" method="post" th:action="@{/online/{id}/reopen(id=${sale.id})}"><button class="link">Money was not received</button></form>
         <details class="reveal" th:if="${admin and (st.out or st.name() == 'COMPLETED')}"><summary class="link">Parcel came back</summary>
           <form class="form" method="post" th:action="@{/online/{id}/return(id=${sale.id})}" data-confirm="Mark as returned? The goods go back into stock and the sale leaves the reports.">
-            <div class="row"><label>Courier cost (৳) <input name="courierCost" type="number" min="0" step="0.01" required th:value="${sale.courierCost}"><small>It stays as a loss. Take off any advance you keep.</small></label></div>
+            <div class="row"><label>Courier cost (৳) <input name="courierCost" type="number" min="0" step="0.01" required th:value="${sale.courierCost}"><small>It stays as a loss. Take off any advance you keep.</small></label><label th:replace="~{parts :: wallet('Courier paid from', 'wallet', null)}"></label></div>
             <div class="actions"><button class="btn">Returned</button></div></form></details>
       </div>
     </th:block>
@@ -51,6 +51,7 @@
         <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3">Paid</td><td class="n" th:text="${@bdt.money(sale.paidAmount)}"></td></tr>
         <tr th:if="${sale.onCredit.signum() > 0}"><td colspan="3"><strong>Due</strong></td><td class="n"><strong th:text="${@bdt.money(sale.onCredit)}"></strong></td></tr></tfoot>
     </table></div>
+    <p class="muted" th:unless="${paid.empty}">Paid by <span th:each="p, i : ${paid}" th:text="|${p.wallet.label}${paid.size() > 1 ? ' ' + @bdt.money(p.amount) : ''}${i.last ? '' : ', '}|"></span></p>
     <p class="muted" th:if="${!sale.online and sale.customer != null and !sale.voided and balance.signum() > 0}" th:text="|Total due of ${sale.customer.name} now: ${@bdt.money(balance)}|"></p>
     <p class="no-print" th:if="${sale.customer != null}"><a th:href="@{/customers/{id}(id=${sale.customer.id})}">Open customer account</a></p>
   </section>

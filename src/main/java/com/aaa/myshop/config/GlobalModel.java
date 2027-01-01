@@ -1,5 +1,6 @@
 package com.aaa.myshop.config;
 
+import com.aaa.myshop.cash.*;
 import com.aaa.myshop.user.AppUser;
 import com.aaa.myshop.user.AppUserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,11 +21,13 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class GlobalModel {
     private final ShopProperties shop;
     private final AppUserRepository users;
+    private final CashService cash;
     private final Clock clock;
 
-    GlobalModel(ShopProperties shop, AppUserRepository users, Clock clock) {
+    GlobalModel(ShopProperties shop, AppUserRepository users, CashService cash, Clock clock) {
         this.shop = shop;
         this.users = users;
+        this.cash = cash;
         this.clock = clock;
     }
 
@@ -41,6 +44,12 @@ public class GlobalModel {
     @ModelAttribute("path")
     String path(HttpServletRequest request) {
         return request.getRequestURI();
+    }
+
+    /** The ways to pay that forms offer. Null until the cash book is started, and then no form asks. */
+    @ModelAttribute("wallets")
+    Wallet[] wallets(HttpServletRequest request) {
+        return request.getRemoteUser() == null || cash.startedOn() == null ? null : Wallet.values();
     }
 
     /** Full name and initials for the user card in the sidebar. */

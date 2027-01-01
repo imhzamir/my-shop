@@ -1,5 +1,6 @@
 package com.aaa.myshop.sale;
 
+import com.aaa.myshop.cash.Wallet;
 import com.aaa.myshop.common.BusinessException;
 import java.math.BigDecimal;
 import java.util.*;
@@ -40,8 +41,9 @@ class OnlineOrderController {
     }
 
     @PostMapping("/{id}/complete")
-    String complete(@PathVariable Long id, @RequestParam(required = false) BigDecimal courierCost, RedirectAttributes flash) {
-        return act(id, flash, "Order completed.", () -> service.complete(id, courierCost));
+    String complete(@PathVariable Long id, @RequestParam(required = false) BigDecimal courierCost,
+                    @RequestParam(defaultValue = "CASH") Wallet wallet, RedirectAttributes flash) {
+        return act(id, flash, "Order completed.", () -> service.complete(id, courierCost, wallet));
     }
 
     @PostMapping("/{id}/reopen")
@@ -50,8 +52,9 @@ class OnlineOrderController {
     }
 
     @PostMapping("/{id}/return")
-    String takeBack(@PathVariable Long id, @RequestParam(required = false) BigDecimal courierCost, RedirectAttributes flash) {
-        return act(id, flash, "Parcel returned and goods put back in stock.", () -> service.takeBack(id, courierCost));
+    String takeBack(@PathVariable Long id, @RequestParam(required = false) BigDecimal courierCost,
+                    @RequestParam(defaultValue = "CASH") Wallet wallet, RedirectAttributes flash) {
+        return act(id, flash, "Parcel returned and goods put back in stock.", () -> service.takeBack(id, courierCost, wallet));
     }
 
     private static String act(Long id, RedirectAttributes flash, String done, Runnable action) {

@@ -1,5 +1,6 @@
 package com.aaa.myshop.sale;
 
+import com.aaa.myshop.cash.CashService;
 import com.aaa.myshop.common.*;
 import com.aaa.myshop.config.ShopProperties;
 import com.aaa.myshop.customer.CustomerService;
@@ -24,16 +25,18 @@ class SaleController {
     private final CustomerService customers;
     private final BatchRepository batches;
     private final CatalogService catalog;
+    private final CashService cash;
     private final ShopProperties shop;
 
     SaleController(SaleService service, SaleRepository sales, ProductRepository products,
-                   CustomerService customers, BatchRepository batches, CatalogService catalog, ShopProperties shop) {
+                   CustomerService customers, BatchRepository batches, CatalogService catalog, CashService cash, ShopProperties shop) {
         this.service = service;
         this.sales = sales;
         this.products = products;
         this.customers = customers;
         this.batches = batches;
         this.catalog = catalog;
+        this.cash = cash;
         this.shop = shop;
     }
 
@@ -82,9 +85,10 @@ class SaleController {
         try {
             Sale s = service.create(form.getDate(),
                     new SaleService.Buyer(form.getCustomerId(), form.getParty(), form.getPhone()),
-                    form.getDiscount(), form.getReceived(), request.getRemoteUser(), form.toLines(),
+                    form.getDiscount(), form.totalReceived(), request.getRemoteUser(), form.toLines(),
                     admin ? null : shop.staffMaxDiscountPercent(),
-                    form.isOnline() ? new SaleService.Delivery(form.getSource(), form.getAddress(), form.getDeliveryCharge()) : null);
+                    form.isOnline() ? new SaleService.Delivery(form.getSource(), form.getAddress(), form.getDeliveryCharge()) : null,
+                    new SaleService.Payment(form.getWallet(), form.getOtherWallet(), form.isOnline() ? null : form.getOtherAmount()));
             flash.addFlashAttribute("message", s.getNumber() + " saved and stock updated.");
             return "redirect:/sales/" + s.getId();
         } catch (BusinessException e) {
@@ -96,6 +100,7 @@ class SaleController {
     String show(@PathVariable Long id, Model model) {
         Sale sale = service.bill(id);
         model.addAttribute("sale", sale);
+        model.addAttribute("paid", cash.paid(id));
         model.addAttribute("steps", List.of(OrderStatus.NEW, OrderStatus.PACKED, OrderStatus.SENT, OrderStatus.DELIVERED, OrderStatus.COMPLETED));
         if (sale.getCustomer() != null) {
             model.addAttribute("balance", customers.balance(sale.getCustomer().getId()));

@@ -1,5 +1,6 @@
 package com.aaa.myshop.stock;
 
+import com.aaa.myshop.cash.Wallet;
 import com.aaa.myshop.stock.StockService.Line;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -20,6 +21,11 @@ public class TradeForm {
     private String source;
     private String address;
     private BigDecimal deliveryCharge;
+    /** What the money went into, or came from for a purchase. Null on a purchase means nothing was paid. */
+    private Wallet wallet = Wallet.CASH;
+    /** Only for sales in the store: a part of the bill paid in a second way. */
+    private Wallet otherWallet = Wallet.BKASH;
+    private BigDecimal otherAmount;
     private List<Row> lines = new ArrayList<>();
 
     public static class Row {
@@ -58,6 +64,17 @@ public class TradeForm {
                 .map(r -> new Line(r.code.strip().toUpperCase(Locale.ROOT), r.quantity, r.price, r.salePrice, r.fixedCost)).toList();
     }
 
+    /** All the money received, in both ways; null when the bill is paid in full. */
+    public BigDecimal totalReceived() {
+        return received == null || otherAmount == null ? received : received.add(otherAmount);
+    }
+
+    public Wallet getWallet() { return wallet; }
+    public void setWallet(Wallet wallet) { this.wallet = wallet; }
+    public Wallet getOtherWallet() { return otherWallet; }
+    public void setOtherWallet(Wallet otherWallet) { this.otherWallet = otherWallet; }
+    public BigDecimal getOtherAmount() { return otherAmount; }
+    public void setOtherAmount(BigDecimal otherAmount) { this.otherAmount = otherAmount; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
     public Long getCustomerId() { return customerId; }

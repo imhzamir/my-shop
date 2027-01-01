@@ -1,5 +1,6 @@
 package com.aaa.myshop.customer;
 
+import com.aaa.myshop.cash.*;
 import com.aaa.myshop.common.*;
 import com.aaa.myshop.config.ShopProperties;
 import com.aaa.myshop.customer.CustomerEntry.Type;
@@ -28,14 +29,16 @@ public class CustomerService {
 
     private final CustomerRepository customers;
     private final CustomerEntryRepository entries;
+    private final CashService cash;
     private final JdbcClient jdbc;
     private final ShopProperties shop;
     private final Clock clock;
 
-    CustomerService(CustomerRepository customers, CustomerEntryRepository entries, JdbcClient jdbc,
+    CustomerService(CustomerRepository customers, CustomerEntryRepository entries, CashService cash, JdbcClient jdbc,
                     ShopProperties shop, Clock clock) {
         this.customers = customers;
         this.entries = entries;
+        this.cash = cash;
         this.jdbc = jdbc;
         this.shop = shop;
         this.clock = clock;
@@ -108,6 +111,10 @@ public class CustomerService {
     }
 
     public void pay(Long id, LocalDate date, BigDecimal amount, String note, String by) {
+        pay(id, date, amount, note, by, Wallet.CASH);
+    }
+
+    public void pay(Long id, LocalDate date, BigDecimal amount, String note, String by, Wallet into) {
         LocalDate day = Check.notFuture(date, LocalDate.now(clock));
         BigDecimal paid = Check.positive(amount, "Amount", 2);
         // The lock stops two people from recording the same payment twice at once.
@@ -117,7 +124,8 @@ public class CustomerService {
             throw new BusinessException(due.signum() <= 0 ? customer.getName() + " has no due."
                     : customer.getName() + " owes only " + new Bdt().money(due) + ".");
         }
-        save(customer, Type.PAYMENT, day, paid, note, by);
+        CustomerEntry entry = save(customer, Type.PAYMENT, day, paid, note, by);
+        cash.record(MoneyKind.PAYMENT, entry.getId(), into, day, paid, customer.getName());
     }
 
     /** A due from the paper khata, from before this app. It is not a sale, so it never counts as income. */
@@ -126,8 +134,8 @@ public class CustomerService {
         save(get(id), Type.OLD_DUE, day, Check.positive(amount, "Amount", 2), note, by);
     }
 
-    private void save(Customer customer, Type type, LocalDate day, BigDecimal amount, String note, String by) {
-        entries.save(new CustomerEntry(customer, type, day, amount, Check.optional(note, "Note", 250), by,
+    private CustomerEntry save(Customer customer, Type type, LocalDate day, BigDecimal amount, String note, String by) {
+        return entries.save(new CustomerEntry(customer, type, day, amount, Check.optional(note, "Note", 250), by,
                 LocalDateTime.now(clock)));
     }
 
@@ -139,6 +147,7 @@ public class CustomerService {
             throw new BusinessException("This entry is already cancelled.");
         }
         entry.markVoided(CurrentUser.name());
+        cash.reverse(MoneyKind.PAYMENT, entryId);
     }
 
     @Transactional(readOnly = true)

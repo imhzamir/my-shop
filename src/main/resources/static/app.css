@@ -127,6 +127,9 @@ a.tile:hover { border-color: var(--axis); }
 .counts dt { display: flex; align-items: center; gap: 8px; }
 .counts dd { margin: 0; font-size: 18px; font-weight: 600; }
 
+.counts.money { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin: 0; }
+.counts.money dd { font-variant-numeric: tabular-nums; }
+
 /* Controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); color: var(--ink); font: inherit; font-weight: 500; text-decoration: none; cursor: pointer; }
 .btn:hover { background: var(--hover); }
@@ -242,6 +245,8 @@ td input[type=number] { width: 7.5rem; text-align: right; }
 .count { color: var(--muted); font-weight: 400; margin-left: .25rem; }
 .notice { padding: 10px 14px; border-radius: 8px; }
 .notice.ok { background: var(--ok-bg); color: var(--ok); }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.day { width: auto; }
 .notice.bad { background: var(--bad-bg); color: var(--bad); }
 
 /* Sale and purchase entry */

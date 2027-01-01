@@ -1,5 +1,6 @@
 package com.aaa.myshop.customer;
 
+import com.aaa.myshop.cash.Wallet;
 import com.aaa.myshop.common.BusinessException;
 import com.aaa.myshop.customer.CustomerService.Account;
 import jakarta.servlet.http.HttpServletRequest;
@@ -70,9 +71,9 @@ class CustomerController {
     @PostMapping("/{id}/payments")
     String pay(@PathVariable Long id, @RequestParam(required = false) LocalDate date,
                @RequestParam(required = false) BigDecimal amount, @RequestParam(required = false) String note,
-               HttpServletRequest request, RedirectAttributes flash) {
+               @RequestParam(defaultValue = "CASH") Wallet wallet, HttpServletRequest request, RedirectAttributes flash) {
         LocalDate day = request.isUserInRole("ADMIN") ? date : null; // staff payments always count for today
-        return act(id, flash, "Payment saved.", () -> service.pay(id, day, amount, note, request.getRemoteUser()));
+        return act(id, flash, "Payment saved.", () -> service.pay(id, day, amount, note, request.getRemoteUser(), wallet));
     }
 
     @PostMapping("/{id}/old-dues")

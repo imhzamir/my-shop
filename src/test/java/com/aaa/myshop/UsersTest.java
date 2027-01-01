@@ -34,6 +34,7 @@ class UsersTest {
     @Autowired UserService users;
     @Autowired SaleRepository sales;
     @Autowired com.aaa.myshop.customer.CustomerService customers;
+    @Autowired com.aaa.myshop.cash.CashService cash;
     @Autowired Clock clock;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired com.aaa.myshop.dashboard.AnalyticsService analytics;
@@ -50,7 +51,7 @@ class UsersTest {
     @ParameterizedTest
     @ValueSource(strings = {"/reports", "/reports/products.csv?from=2026-01-01&to=2026-12-31", "/purchases", "/purchases/1",
             "/purchases/new", "/products/new", "/products/DRESSES-GAUS-001/edit", "/categories", "/adjustments", "/expenses",
-            "/settings", "/suppliers", "/suppliers/1", "/batches", "/users", "/users/1", "/anything-added-later"})
+            "/settings", "/suppliers", "/suppliers/1", "/batches", "/users", "/users/1", "/cash", "/anything-added-later"})
     void staffCannotOpen(String url) throws Exception {
         mvc.perform(get(url).with(staff())).andExpect(status().isForbidden());
     }
@@ -59,14 +60,14 @@ class UsersTest {
     @ValueSource(strings = {"/sales/1/cancel", "/purchases", "/purchases/1/cancel", "/products", "/products/DRESSES-GAUS-001/edit",
             "/categories", "/categories/1", "/categories/1/delete", "/adjustments", "/expenses", "/expenses/1/cancel",
             "/settings", "/suppliers", "/suppliers/1", "/batches/1/price", "/batches/1/cost", "/users", "/users/1", "/users/1/password", "/customers", "/customers/1", "/customers/1/old-dues",
-            "/customers/1/entries/1/cancel", "/online/1/complete", "/online/1/reopen", "/online/1/return"})
+            "/customers/1/entries/1/cancel", "/cash/start", "/cash/move", "/cash/moves/1/cancel", "/online/1/complete", "/online/1/reopen", "/online/1/return"})
     void staffCannotPost(String url) throws Exception {
         mvc.perform(post(url).with(staff()).with(csrf())).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"/sales", "/sales/1", "/sales/new", "/sales/products?q=dress", "/sales/customers?q=a", "/products", "/products/DRESSES-GAUS-001",
-            "/products/DRESSES-GAUS-001/qr.svg", "/products/PANJ-ISLA-001", "/labels", "/labels?code=PANJ-ISLA-001", "/account", "/customers", "/customers/1", "/online", "/online?status=SENT", "/sales?channel=ONLINE", "/sales/new?online=true"})
+            "/products/DRESSES-GAUS-001/qr.svg", "/products/PANJ-ISLA-001", "/labels", "/labels?code=PANJ-ISLA-001", "/account", "/customers", "/customers/1", "/online", "/online?status=SENT", "/sales?channel=ONLINE", "/sales/new?online=true", "/cash/count"})
     void staffPagesShowNoCostOrProfit(String url) throws Exception {
         String html = mvc.perform(get(url).with(staff())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.toLowerCase()).doesNotContain("cost", "profit", "stock value", "/purchases", "/reports", "supplier", "islampur", "/price", "/cancel", "/old-dues");
@@ -95,6 +96,19 @@ class UsersTest {
         var last = customers.ledger(1L).getLast();
         assertThat(last.date()).isEqualTo(LocalDate.now(clock));
         assertThat(last.by()).isEqualTo("staff");
+    }
+
+    @Test
+    void staffCountCashWithoutSeeingWhatShouldBeThere() throws Exception {
+        mvc.perform(post("/cash/count").with(staff()).with(csrf()).param("counted", "1234").param("wallet", "BANK"))
+                .andExpect(redirectedUrl("/cash/count")).andExpect(flash().attribute("message", "Count saved: ৳1,234.00."));
+        var count = cash.counts(1).getFirst();
+        assertThat(count.wallet()).isEqualTo(com.aaa.myshop.cash.Wallet.CASH);
+        assertThat(count.by()).isEqualTo("staff");
+        assertThat(page("/cash/count")).contains("৳1,234.00").doesNotContain("hould be", "hort", "extra", "name=\"wallet\"", new com.aaa.myshop.common.Bdt().money(count.expected()));
+        mvc.perform(get("/cash/count").with(user("admin").roles("ADMIN"))).andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"wallet\"")));
+        mvc.perform(post("/cash/count").with(user("admin").roles("ADMIN")).with(csrf()).param("counted", "1200"))
+                .andExpect(redirectedUrl("/cash")).andExpect(flash().attribute("error", "Cash is short by ৳34.00."));
     }
 
     @Test

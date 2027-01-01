@@ -1,5 +1,6 @@
 package com.aaa.myshop.sale;
 
+import com.aaa.myshop.cash.*;
 import com.aaa.myshop.common.*;
 import com.aaa.myshop.config.ShopProperties;
 import java.math.BigDecimal;
@@ -14,12 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class OnlineOrderService {
     private final SaleRepository sales;
     private final SaleService service;
+    private final CashService cash;
     private final ShopProperties shop;
     private final Clock clock;
 
-    OnlineOrderService(SaleRepository sales, SaleService service, ShopProperties shop, Clock clock) {
+    OnlineOrderService(SaleRepository sales, SaleService service, CashService cash, ShopProperties shop, Clock clock) {
         this.sales = sales;
         this.service = service;
+        this.cash = cash;
         this.shop = shop;
         this.clock = clock;
     }
@@ -51,12 +54,19 @@ public class OnlineOrderService {
 
     /** The courier has paid, or the order was paid in advance: nothing is left to collect. */
     public void complete(Long id, BigDecimal courierCost) {
+        complete(id, courierCost, Wallet.CASH);
+    }
+
+    public void complete(Long id, BigDecimal courierCost, Wallet into) {
         Sale order = lock(id);
         if (!order.getStatus().isOut()) {
             throw new BusinessException(order.getNumber() + " is " + order.getStatus().getLabel().toLowerCase()
                     + ". Only an order that was sent can be completed.");
         }
-        order.complete(Check.notNegative(courierCost, "Courier cost", 2), LocalDate.now(clock), CurrentUser.name());
+        BigDecimal cost = Check.notNegative(courierCost, "Courier cost", 2);
+        cash.record(MoneyKind.COURIER, id, into, LocalDate.now(clock), order.getToCollect(), "Money from the courier");
+        cash.record(MoneyKind.COURIER, id, into, LocalDate.now(clock), cost.negate(), "Courier cost");
+        order.complete(cost, LocalDate.now(clock), CurrentUser.name());
     }
 
     /** Takes back a "money received" that was pressed by mistake. */
@@ -66,16 +76,23 @@ public class OnlineOrderService {
             throw new BusinessException(order.getNumber() + " is not completed.");
         }
         order.reopen();
+        cash.reverse(MoneyKind.COURIER, id);
     }
 
     /** The parcel came back: the goods return to their batches and the sale leaves the reports, but the courier's cost stays. */
     public void takeBack(Long id, BigDecimal courierCost) {
+        takeBack(id, courierCost, Wallet.CASH);
+    }
+
+    public void takeBack(Long id, BigDecimal courierCost, Wallet from) {
         Sale order = lock(id);
         if (!order.getStatus().isOut() && order.getStatus() != OrderStatus.COMPLETED) {
             throw new BusinessException(order.getNumber() + " was not sent yet. Cancel it instead.");
         }
         BigDecimal cost = Check.notNegative(courierCost, "Courier cost", 2);
         service.undo(order);
+        cash.reverse(MoneyKind.COURIER, id);
+        cash.record(MoneyKind.COURIER, id, from, LocalDate.now(clock), cost.negate(), "Courier cost, parcel returned");
         order.returned(cost);
     }
 

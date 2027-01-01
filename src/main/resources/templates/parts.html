@@ -22,6 +22,9 @@
   </details>
 </div>
 
+<!-- What the money goes into or comes from. Not shown until the cash book is started. -->
+<label th:fragment="wallet(label, name, chosen)" th:if="${wallets != null}"><span th:text="${label}"></span> <select th:name="${name}"><option th:each="w : ${wallets}" th:value="${w.name()}" th:text="${w.label}" th:selected="${w == chosen}"></option></select></label>
+
 <div th:fragment="supplier(s)" class="form">
   <div class="row">
     <label>Name <input name="name" required maxlength="120" th:value="${s?.name}" placeholder="Shop or company"></label>

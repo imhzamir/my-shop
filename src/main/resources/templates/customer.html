@@ -11,6 +11,7 @@
       <h2>Receive payment</h2>
       <div class="row">
         <label>Amount (৳) <input name="amount" type="number" min="0.01" step="0.01" th:max="${balance}" required></label>
+        <label th:replace="~{parts :: wallet('Paid by', 'wallet', null)}"></label>
       </div>
       <details class="reveal"><summary class="link" th:text="${admin ? 'Change the date or add a note' : 'Add a note'}"></summary><div class="row">
         <label th:if="${admin}">Date <input name="date" type="date" required th:max="${today}" th:value="${today}"></label>

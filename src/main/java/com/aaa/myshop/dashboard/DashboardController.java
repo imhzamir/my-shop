@@ -1,5 +1,6 @@
 package com.aaa.myshop.dashboard;
 
+import com.aaa.myshop.cash.CashService;
 import com.aaa.myshop.config.ShopProperties;
 import com.aaa.myshop.customer.CustomerService;
 import com.aaa.myshop.customer.CustomerService.Account;
@@ -20,14 +21,16 @@ class DashboardController {
     private final AnalyticsService analytics;
     private final CustomerService customers;
     private final OnlineOrderService orders;
+    private final CashService cash;
     private final ShopProperties shop;
     private final Clock clock;
 
     DashboardController(AnalyticsService analytics, CustomerService customers, OnlineOrderService orders,
-                        ShopProperties shop, Clock clock) {
+                        CashService cash, ShopProperties shop, Clock clock) {
         this.analytics = analytics;
         this.customers = customers;
         this.orders = orders;
+        this.cash = cash;
         this.shop = shop;
         this.clock = clock;
     }
@@ -63,6 +66,8 @@ class DashboardController {
         model.addAttribute("owing", owing);
         model.addAttribute("dueTotal", owing.stream().map(Account::balance).reduce(BigDecimal.ZERO, BigDecimal::add));
         model.addAttribute("lateDues", owing.stream().filter(customers::isLate).toList());
+        model.addAttribute("balances", cash.startedOn() == null ? List.of() : cash.balances());
+        model.addAttribute("missedCount", cash.missedCount());
         model.addAttribute("shop", shop);
         return "dashboard";
     }

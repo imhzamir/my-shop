@@ -15,12 +15,21 @@
       <span class="value" th:text="${@bdt.money(stock.atCost)}"></span><span class="muted" th:text="|${@bdt.money(stock.atSalePrice)} at sale price|"></span></div></div>
   </section>
 
+  <section class="card">
+    <div class="head"><h2>Money now</h2><a th:href="@{/cash}" th:text="${balances.empty ? 'Start the cash book' : 'Open the cash book'}"></a></div>
+    <p class="empty" th:if="${balances.empty}">Start the cash book to see how much money should be in the drawer, bKash, Nagad and the bank.</p>
+    <dl class="counts money" th:unless="${balances.empty}"><div th:each="b : ${balances}"><dt th:text="${b.wallet.label}"></dt><dd th:text="${@bdt.money(b.amount)}"></dd></div></dl>
+  </section>
+
   <div class="attention">
     <section class="card">
       <h2>Needs attention</h2>
       <p class="empty" th:if="${stock.active == 0}">Start by <a th:href="@{/categories}">adding a category</a> and <a th:href="@{/products}">your products</a>.</p>
-      <p class="empty" th:if="${stock.active > 0 and decisions.reorder.empty and decisions.slow.empty and decisions.lowMargin.empty and lateDues.empty and lateParcels.empty}">Nothing needs your attention right now.</p>
+      <p class="empty" th:if="${stock.active > 0 and decisions.reorder.empty and decisions.slow.empty and decisions.lowMargin.empty and lateDues.empty and lateParcels.empty and missedCount == null}">Nothing needs your attention right now.</p>
       <ul class="todo">
+        <li th:if="${missedCount != null}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-wallet}"/></svg></span>
+          <div><b th:text="|Cash was not counted on ${#temporals.format(missedCount, 'd MMM yyyy')}|"></b><small>Count it now to find a mistake early</small></div>
+          <a th:href="@{/cash/count}">Count cash<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
         <li th:unless="${lateParcels.empty}" th:with="l=${lateParcels}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#parcel}"/></svg></span>
           <div><b th:text="|${l.size()} ${l.size() == 1 ? 'parcel was' : 'parcels were'} sent more than ${shop.lateParcelDays} days ago|"></b><small th:replace="~{:: names(${l.![customerName]})}"></small></div>
           <a th:href="@{/online(status='SENT')}">See them<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>

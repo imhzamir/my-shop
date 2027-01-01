@@ -38,7 +38,7 @@ class OnlineOrderTest {
 
     @BeforeEach
     void setUp() {
-        for (String t : List.of("stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "expense", "product", "supplier", "category")) {
+        for (String t : List.of("cash_entry", "cash_count", "cash_book", "stock_movement", "sale_item_batch", "sale_item", "sale", "customer_entry", "customer", "purchase_item", "purchase", "batch", "expense", "product", "supplier", "category")) {
             jdbc.update("delete from " + t);
         }
         today = LocalDate.now(clock);

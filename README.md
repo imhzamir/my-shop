@@ -33,7 +33,8 @@ The demo also has a staff login: `staff` / `staff-demo`.
 | Make sales, print bills | yes | yes, dated today |
 | Look up products and stock, print labels | yes | yes, without costs |
 | Dashboard, reports, profit | yes | no |
-| Purchases, adjustments, expenses | yes | no |
+| Count the cash | yes | yes, without seeing what should be there |
+| Cash book, purchases, adjustments, expenses | yes | no |
 | Add or edit products, cancel sales | yes | no |
 | Manage users | yes | no |
 
@@ -132,6 +133,21 @@ For orders that come by Facebook, WhatsApp or phone. Store and online sales take
 - A return puts the goods back in stock and takes the sale out of the reports, but the courier's cost stays as a loss.
 - The overview reminds you about parcels sent more than `shop.late-parcel-days` (7) days ago.
 
+## Cash book
+
+It shows how much money should be in the drawer, in bKash, in Nagad and in the bank.
+
+- **Cash book > Start**: enter what you have right now. From then on every form asks how something was paid, with Cash
+  already chosen, and the cash book fills itself. What was entered before the start stays out of it.
+- **New sale** takes two ways to pay on one bill ("Paid in two ways?"). Only what is really paid comes in, never a due.
+- **Purchases** count as paid in full on their date. "Opening stock" and "Nothing was paid" take no money out.
+- **Move money** is for cash you take home, put in, or bring to the bank. It is never an expense or a profit.
+- **Count cash** every night. Staff type only what they counted; an admin sees what should be there and what is short or extra.
+  The book then goes on from the counted money. Counting again on the same day corrects the first count.
+- **A counted day never changes.** A later cancellation, or an entry with an older date, goes on the day it is made.
+- An admin can also count bKash, Nagad or the bank, to match the real balance. Enter bKash charges under Expenses.
+- Short or extra cash is not part of profit. The overview reminds you when a day ended without a count.
+
 ## How profit is worked out
 
 - Goods must come in with a cost, through **New purchase** (write "Opening stock" for goods you already had). A stock
@@ -189,7 +205,7 @@ docker compose exec -T db pg_restore -U myshop -d myshop --clean --if-exists --s
 
 Liquibase creates and upgrades the schema at startup; Hibernate only validates it. Changesets are in
 `src/main/resources/db/changelog/changes/` and run in file name order. To change the schema, add a new file such as
-`018-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
+`019-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
 
 ## Test
 
