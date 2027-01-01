@@ -120,6 +120,18 @@ Eagle**. With no item name, the type is the name: "Jeans, American Eagle, Blue, 
 - The overview reminds you about dues older than `shop.late-due-days` (30). Payments clear the oldest due first.
 - Profit counts a sale on the day it is made, even if part of it is still due.
 
+## Online orders
+
+For orders that come by Facebook, WhatsApp or phone. Store and online sales take their goods from the same stock.
+
+- On **New sale**, choose **Online** and enter the customer, phone, address, delivery charge and any advance. The goods leave
+  stock at once. Print the bill and put it on the parcel; it shows the address and the amount to collect.
+- **Online orders** lists what is still open. Each order goes New > Packed > Sent > Delivered, and staff can move it. Only
+  an admin can mark the **money received** or the **parcel returned**, both with the courier's cost.
+- Money the courier still has to bring is shown there. It is never a customer's due, so it is not in their khata.
+- A return puts the goods back in stock and takes the sale out of the reports, but the courier's cost stays as a loss.
+- The overview reminds you about parcels sent more than `shop.late-parcel-days` (7) days ago.
+
 ## How profit is worked out
 
 - Goods must come in with a cost, through **New purchase** (write "Opening stock" for goods you already had). A stock
@@ -128,7 +140,8 @@ Eagle**. With no item name, the type is the name: "Jeans, American Eagle, Blue, 
 
 - Each sale costs what **the batch it came from** cost, and keeps that cost. The average cost shown is of the goods still in stock.
 - Gross profit = sales after discounts − cost of the goods sold.
-- Net profit = gross profit − expenses − stock damaged or lost.
+- Net profit = gross profit − expenses − stock damaged or lost + delivery charges − courier costs.
+- An online order counts on the day of the order. Its delivery charge and courier cost count once it is completed.
 - Cancelled expenses stay in the list, but leave all reports.
 - Cancelled sales leave all reports and their goods return to stock. A purchase can be cancelled until its goods move.
 - Back-dated sales count on the date you give, but use the batches in stock at the time of entry.
@@ -176,7 +189,7 @@ docker compose exec -T db pg_restore -U myshop -d myshop --clean --if-exists --s
 
 Liquibase creates and upgrades the schema at startup; Hibernate only validates it. Changesets are in
 `src/main/resources/db/changelog/changes/` and run in file name order. To change the schema, add a new file such as
-`017-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
+`018-supplier-phone.sql`. Never edit one that has already run, because Liquibase checks its checksum and refuses to start.
 
 ## Test
 

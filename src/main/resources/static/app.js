@@ -254,6 +254,7 @@ function startTrade(form) {
     update();
   }
 
+  const online = () => !!$('online')?.checked;
   function update() {
     let subtotal = 0;
     rows.forEach((r, i) => {
@@ -286,13 +287,24 @@ function startTrade(form) {
     });
     $('no-lines').hidden = rows.length > 0;
     $('lines').hidden = !rows.length;
-    const total = subtotal - Number($('discount')?.value || 0);
+    const delivery = online() ? Number($('delivery-charge').value || 0) : 0;
+    const total = subtotal - Number($('discount')?.value || 0) + delivery;
     if ($('subtotal')) {
       $('subtotal').textContent = taka(subtotal);
       $('before-discount').hidden = !Number($('discount').value);
     }
     $('total').textContent = taka(total);
-    if ($('cash')) {
+    if ($('with-delivery')) {
+      $('with-delivery').hidden = !delivery;
+      $('delivery').textContent = taka(delivery);
+    }
+    if (online()) {
+      const left = total - Number($('cash').value || 0);
+      $('change').textContent = left < -0.004 ? 'The advance is more than the bill.' : rows.length ? left > 0.004 ? `The courier collects ${taka(left)}.` : 'Nothing left to collect.' : '';
+      $('change').classList.toggle('on-credit', left < -0.004);
+      $('customer').required = true;
+      $('customer-label').textContent = 'Customer';
+    } else if ($('cash')) {
       const cash = $('cash').value;
       const back = Number(cash) - total;
       const credit = cash !== '' && back < -0.004;
@@ -315,7 +327,12 @@ function startTrade(form) {
     const option = [...document.querySelectorAll('#customers option')].find(o => o.value === $('customer').value.trim());
     $('customer-id').value = option ? option.dataset.id : '';
     // Only a new customer's phone is needed.
-    $('phone-row').hidden = !!option || !($('customer').value.trim() || $('phone').value);
+    $('phone-row').hidden = !online() && (!!option || !($('customer').value.trim() || $('phone').value));
+    // A parcel's phone and address come from the picked customer, and go again with them; what was typed stays.
+    if (online()) for (const id of ['phone', 'address']) {
+      if ($(id).value && $(id).value !== $(id).dataset.filled) continue;
+      $(id).value = $(id).dataset.filled = option?.dataset[id] || '';
+    }
     const owes = Number(option?.dataset.balance || 0);
     $('customer-due').hidden = !option;
     $('customer-due').textContent = !option ? '' : owes > 0 ? `Already owes ${taka(owes)}` : owes < 0 ? `Has ${taka(-owes)} in advance` : 'Has no due';
@@ -367,12 +384,31 @@ function startTrade(form) {
   $('discount')?.addEventListener('input', update);
   $('cash')?.addEventListener('input', update);
   $('all-credit')?.addEventListener('click', () => { $('cash').value = 0; update(); $('customer').focus(); });
+  // Store or online: fields of the other kind are hidden and not sent.
+  function chooseChannel() {
+    const on = online();
+    form.querySelectorAll('[data-online], [data-store]').forEach(box => {
+      box.hidden = 'online' in box.dataset !== on;
+      box.querySelectorAll('input, select').forEach(field => { field.disabled = box.hidden; });
+    });
+    $('cash-label').textContent = on ? 'Advance paid (৳)' : 'Cash received (৳)';
+    $('cash').placeholder = on ? '0.00' : 'Paid in full';
+    $('phone-label').textContent = on ? 'Phone' : 'Phone (optional)';
+    $('phone').required = on;
+    form.querySelector('.primary.big').textContent = on ? 'Save order' : 'Save sale';
+    matchCustomer();
+    update();
+  }
+  if ($('online')) {
+    form.querySelectorAll('[name=online]').forEach(choice => choice.addEventListener('change', chooseChannel));
+    $('delivery-charge').addEventListener('input', update);
+  }
   if ($('customer')) {
     const picked = [...document.querySelectorAll('#customers option')].find(o => o.dataset.id === $('customer-id').value);
     if (picked) $('customer').value = picked.value;
     $('customer').addEventListener('input', () => { matchCustomer(); update(); });
     whileTyping($('customer'), findCustomer);
-    matchCustomer();
+    chooseChannel();
   }
   let customerChecked = null;
   form.addEventListener('submit', e => {

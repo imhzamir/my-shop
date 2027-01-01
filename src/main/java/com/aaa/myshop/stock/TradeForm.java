@@ -15,6 +15,11 @@ public class TradeForm {
     private BigDecimal discount;
     /** Only for sales: money handed over by the customer. Null means the full bill. */
     private BigDecimal received;
+    /** Only for sales: an online order, with where it came from and where it goes. */
+    private boolean online;
+    private String source;
+    private String address;
+    private BigDecimal deliveryCharge;
     private List<Row> lines = new ArrayList<>();
 
     public static class Row {
@@ -67,6 +72,14 @@ public class TradeForm {
     public void setNote(String note) { this.note = note; }
     public BigDecimal getDiscount() { return discount; }
     public void setDiscount(BigDecimal discount) { this.discount = discount; }
+    public boolean isOnline() { return online; }
+    public void setOnline(boolean online) { this.online = online; }
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
+    public BigDecimal getDeliveryCharge() { return deliveryCharge; }
+    public void setDeliveryCharge(BigDecimal deliveryCharge) { this.deliveryCharge = deliveryCharge; }
     public List<Row> getLines() { return lines; }
     public void setLines(List<Row> lines) { this.lines = lines; }
 }

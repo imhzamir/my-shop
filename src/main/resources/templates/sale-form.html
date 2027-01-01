@@ -8,16 +8,22 @@
   <form method="post" th:action="@{/sales}" class="trade" data-trade="sale" th:data-products="@{/sales/products}" th:data-customers="@{/sales/customers}">
     <section th:replace="~{parts :: lines('Price (৳)', false)}"></section>
     <aside class="card form">
-      <dl class="totals"><div class="grand"><dt>To pay</dt><dd id="total">৳0.00</dd></div><div class="muted" id="before-discount" hidden><dt>Before discount</dt><dd id="subtotal">৳0.00</dd></div></dl>
+      <fieldset class="seg choice"><legend class="sr">Where is this sold?</legend>
+        <label><input type="radio" name="online" value="false" th:checked="${!form.online}"><span>Store</span></label>
+        <label><input type="radio" name="online" value="true" id="online" th:checked="${form.online}"><span>Online</span></label></fieldset>
+      <dl class="totals"><div class="grand"><dt>To pay</dt><dd id="total">৳0.00</dd></div><div class="muted" id="before-discount" hidden><dt>Before discount</dt><dd id="subtotal">৳0.00</dd></div><div class="muted" id="with-delivery" hidden><dt>With delivery</dt><dd id="delivery">৳0.00</dd></div></dl>
       <label>Discount (৳) <input id="discount" name="discount" type="number" min="0" step="0.01" th:value="${form.discount}" placeholder="0.00"></label>
-      <div><label for="cash">Cash received (৳)</label><input id="cash" name="received" type="number" min="0" step="0.01" th:value="${form.received}" placeholder="Paid in full">
-        <button type="button" class="link" id="all-credit">Keep it all as due</button>
+      <label data-online>Delivery charge (৳) <input id="delivery-charge" name="deliveryCharge" type="number" min="0" step="0.01" th:value="${form.deliveryCharge}" placeholder="0.00"></label>
+      <div><label for="cash" id="cash-label">Cash received (৳)</label><input id="cash" name="received" type="number" min="0" step="0.01" th:value="${form.received}" placeholder="Paid in full">
+        <button type="button" class="link" id="all-credit" data-store>Keep it all as due</button>
         <p id="change" class="muted" aria-live="polite"></p></div>
       <label><span id="customer-label">Customer (optional)</span> <input id="customer" name="party" maxlength="150" list="customers" autocomplete="off" th:value="${form.party}" placeholder="Name or phone"></label>
       <input type="hidden" id="customer-id" name="customerId" th:value="${form.customerId}">
       <p id="customer-due" class="muted" aria-live="polite" hidden></p>
-      <label id="phone-row">Phone (optional) <input id="phone" name="phone" maxlength="30" inputmode="tel" th:value="${form.phone}"></label>
+      <label id="phone-row"><span id="phone-label">Phone (optional)</span> <input id="phone" name="phone" maxlength="30" inputmode="tel" th:value="${form.phone}"></label>
       <datalist th:replace="~{parts :: customers}"></datalist>
+      <label data-online>Address <input id="address" name="address" maxlength="250" autocomplete="off" required th:value="${form.address}" placeholder="House, road, area, district"></label>
+      <label data-online>Order came from <select name="source" required><option value="">Choose</option><option th:each="x : ${sources}" th:text="${x}" th:value="${x}" th:selected="${x == form.source}"></option></select></label>
       <details class="reveal" th:if="${admin}" th:open="${form.date != null and form.date != today}"><summary class="link">Sold on another day?</summary>
         <label>Date <input name="date" type="date" required th:max="${today}" th:value="${form.date ?: today}"></label></details>
       <button class="btn primary big">Save sale</button>

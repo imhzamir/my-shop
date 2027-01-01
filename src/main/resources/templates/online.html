@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Online orders', ~{::main})}">
+<body>
+<main>
+  <div class="head"><h1>Online orders</h1><a class="btn primary" th:href="@{/sales/new(online=true)}">New online order</a></div>
+  <section class="kpis three">
+    <div class="card tile"><span class="label">Open orders</span><span class="value" th:text="${all}"></span></div>
+    <div class="card tile"><span class="label">With courier</span><span class="value" th:text="${@bdt.money(withCourier)}"></span><span class="muted">sent or delivered, money not received yet</span></div>
+    <div class="card tile"><span class="label">To collect in all</span><span class="value" th:text="${@bdt.money(toCollect)}"></span><span class="muted">with the orders not sent yet</span></div>
+  </section>
+  <div class="seg" role="group" aria-label="Status" id="by">
+    <a th:href="@{/online}" th:text="|All ${all}|" th:attr="aria-current=${status == null ? 'true' : null}"></a>
+    <a th:each="s : ${statuses}" th:href="@{/online(status=${s.name()})}" th:text="|${s.label} ${counts.get(s) ?: 0}|" th:attr="aria-current=${s == status ? 'true' : null}"></a>
+  </div>
+  <section class="card">
+    <p class="empty" th:if="${orders.empty}" th:text="${status == null ? 'No open orders. Completed and returned ones are under Sales.' : 'No orders here.'}"></p>
+    <div class="scroll" th:unless="${orders.empty}"><table>
+      <thead><tr><th>Order</th><th>Status</th><th>Customer</th><th>Goods</th><th>Courier</th><th class="n">To collect</th></tr></thead>
+      <tbody><tr th:each="o : ${orders}">
+        <td><a th:href="@{/sales/{id}(id=${o.id})}" th:text="${o.number}"></a><br><span class="muted" th:text="|${#temporals.format(o.saleDate, 'd MMM yyyy')}, ${o.source}|"></span></td>
+        <td><span class="tag" th:text="${o.status.label}"></span> <span class="tag warn" th:if="${late.contains(o.id)}" th:text="|▲ sent ${#temporals.format(o.sentOn, 'd MMM')}|"></span></td>
+        <td><span th:text="${o.customerName}"></span><br><span class="muted" th:text="${o.customerPhone}"></span></td>
+        <td><span th:each="i : ${o.items}" class="goods" th:text="|${i.product.name} × ${@bdt.qty(i.quantity)}|"></span></td>
+        <td><span th:text="${o.courier}"></span><span class="muted" th:if="${o.trackingNumber}"><br th:if="${o.courier}"><span th:text="${o.trackingNumber}"></span></span></td>
+        <td class="n" th:text="${@bdt.money(o.toCollect)}"></td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+</body>
+</html>

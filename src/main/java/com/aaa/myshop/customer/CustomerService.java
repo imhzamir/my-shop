@@ -15,11 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class CustomerService {
-    /** Everything that changes a balance: what was charged and what was paid. Cancelled rows are left out. */
+    /** Everything that changes a balance: what was charged and what was paid. Cancelled rows are left out, and so are
+     *  online orders, whose money the courier brings. */
     private static final String LEDGER = """
             select customer_id, sale_date as d, created_at, 'SALE' as kind, id as ref, total as charged,
                    paid_amount as paid, cast(null as varchar(250)) as note, sold_by as by_user
-              from sale where customer_id is not null and not voided
+              from sale where customer_id is not null and not voided and channel = 'STORE'
             union all
             select customer_id, entry_date, created_at, type, id, case when type = 'OLD_DUE' then amount else 0 end,
                    case when type = 'PAYMENT' then amount else 0 end, note, entered_by
@@ -42,7 +43,7 @@ public class CustomerService {
 
     /** since = date of the oldest charge not yet covered, counting payments against the oldest charges first. */
     public record Account(Long id, String name, String phone, BigDecimal balance, LocalDate lastPayment,
-                          LocalDate since, long days) {
+                          LocalDate since, long days, String address) {
         public boolean isOwing() { return balance.signum() > 0; }
         /** What the sale form shows and matches; the phone tells two people with one name apart. */
         public String getLabel() { return phone == null ? name : name + " (" + phone + ")"; }
@@ -164,14 +165,14 @@ public class CustomerService {
                             select c.customer_id, min(c.d) as since from c join b on b.customer_id = c.customer_id
                              where c.running - c.due < b.balance group by c.customer_id
                         )
-                        select k.id, k.name, k.phone, coalesce(b.balance, 0) as balance, b.last_payment, o.since
+                        select k.id, k.name, k.phone, k.address, coalesce(b.balance, 0) as balance, b.last_payment, o.since
                           from customer k left join b on b.customer_id = k.id left join o on o.customer_id = k.id
                          order by coalesce(b.balance, 0) desc, k.name, k.id""")
                 .query((rs, n) -> {
                     LocalDate since = rs.getObject("since", LocalDate.class);
                     return new Account(rs.getLong("id"), rs.getString("name"), rs.getString("phone"),
                             rs.getBigDecimal("balance"), rs.getObject("last_payment", LocalDate.class), since,
-                            since == null ? 0 : ChronoUnit.DAYS.between(since, today));
+                            since == null ? 0 : ChronoUnit.DAYS.between(since, today), rs.getString("address"));
                 }).list();
     }
 
@@ -199,7 +200,7 @@ public class CustomerService {
     public DueFlow flow(LocalDate from, LocalDate to) {
         return jdbc.sql("""
                         select (select coalesce(sum(total - paid_amount), 0) from sale
-                                 where not voided and sale_date between :from and :to),
+                                 where not voided and channel = 'STORE' and sale_date between :from and :to),
                                (select coalesce(sum(amount), 0) from customer_entry
                                  where type = 'PAYMENT' and not voided and entry_date between :from and :to)""")
                 .param("from", from).param("to", to)

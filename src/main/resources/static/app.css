@@ -168,6 +168,24 @@ label small { display: block; font-weight: 400; margin-top: .3rem; }
 .seg a { padding: 0 12px; line-height: 38px; color: var(--ink); text-decoration: none; }
 .seg a:hover { background: var(--hover); }
 .seg a[aria-current] { background: var(--accent); color: var(--accent-ink); }
+.choice { margin: 0; padding: 0; }
+.choice label { flex: 1; text-align: center; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; margin: 0; padding: 0; }
+.choice span { display: block; line-height: 38px; }
+.choice span:hover { background: var(--hover); }
+.choice input:checked + span { background: var(--accent); color: var(--accent-ink); }
+.choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 1rem; padding: 0; }
+.steps li { flex: 1 1 90px; padding-top: 6px; border-top: 4px solid var(--line); color: var(--muted); font-size: var(--small); }
+.steps .done { border-color: var(--accent); color: var(--ink); }
+.steps [aria-current] { font-weight: 600; }
+.order > form { margin-bottom: 20px; max-width: 560px; }
+.order .reveals { gap: 0 16px; align-items: center; }
+.order .reveals .inline { margin: 0; }
+.order .reveals .reveal { margin: 0; }
+.order .link { padding: 0; }
+.goods { display: block; }
+.collect td { font-size: 18px; }
 .pop { position: relative; }
 .pop summary { list-style: none; }
 .pop summary::-webkit-details-marker { display: none; }

@@ -4,6 +4,7 @@ import com.aaa.myshop.config.ShopProperties;
 import com.aaa.myshop.customer.CustomerService;
 import com.aaa.myshop.customer.CustomerService.Account;
 import com.aaa.myshop.dashboard.AnalyticsService.*;
+import com.aaa.myshop.sale.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -18,12 +19,15 @@ import org.springframework.web.bind.annotation.*;
 class DashboardController {
     private final AnalyticsService analytics;
     private final CustomerService customers;
+    private final OnlineOrderService orders;
     private final ShopProperties shop;
     private final Clock clock;
 
-    DashboardController(AnalyticsService analytics, CustomerService customers, ShopProperties shop, Clock clock) {
+    DashboardController(AnalyticsService analytics, CustomerService customers, OnlineOrderService orders,
+                        ShopProperties shop, Clock clock) {
         this.analytics = analytics;
         this.customers = customers;
+        this.orders = orders;
         this.shop = shop;
         this.clock = clock;
     }
@@ -50,6 +54,11 @@ class DashboardController {
         model.addAttribute("byCategory", analytics.byCategory(p));
         model.addAttribute("stock", analytics.stock());
         model.addAttribute("decisions", analytics.decisions());
+        model.addAttribute("byChannel", analytics.byDetail(p, Detail.CHANNEL));
+        List<Sale> open = orders.open();
+        model.addAttribute("openOrders", open);
+        model.addAttribute("toCollect", open.stream().map(Sale::getToCollect).reduce(BigDecimal.ZERO, BigDecimal::add));
+        model.addAttribute("lateParcels", open.stream().filter(orders::isLate).toList());
         List<Account> owing = customers.accounts().stream().filter(Account::isOwing).toList();
         model.addAttribute("owing", owing);
         model.addAttribute("dueTotal", owing.stream().map(Account::balance).reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -69,6 +78,7 @@ class DashboardController {
         model.addAttribute("by", by);
         model.addAttribute("details", Detail.values());
         model.addAttribute("byDetail", analytics.byDetail(p, by));
+        model.addAttribute("anyOnline", analytics.byDetail(p, Detail.CHANNEL).stream().anyMatch(x -> x.name().equals("Online")) || analytics.result(p).delivery().signum() != 0);
         model.addAttribute("dues", customers.flow(p.from(), p.to()));
         return "reports";
     }

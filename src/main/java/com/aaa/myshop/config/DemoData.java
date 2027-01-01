@@ -5,7 +5,7 @@ import com.aaa.myshop.expense.*;
 import com.aaa.myshop.product.*;
 import com.aaa.myshop.product.CatalogService.ProductInput;
 import com.aaa.myshop.purchase.PurchaseService;
-import com.aaa.myshop.sale.SaleService;
+import com.aaa.myshop.sale.*;
 import com.aaa.myshop.stock.StockService;
 import com.aaa.myshop.stock.StockService.Line;
 import com.aaa.myshop.user.Role;
@@ -28,6 +28,7 @@ class DemoData implements ApplicationRunner {
     private final CatalogService catalog;
     private final PurchaseService purchases;
     private final SaleService sales;
+    private final OnlineOrderService orders;
     private final StockService stock;
     private final ExpenseRepository expenses;
     private final ProductRepository products;
@@ -35,12 +36,13 @@ class DemoData implements ApplicationRunner {
     private final CustomerService customers;
     private final Clock clock;
 
-    DemoData(CatalogService catalog, PurchaseService purchases, SaleService sales, StockService stock,
+    DemoData(CatalogService catalog, PurchaseService purchases, SaleService sales, OnlineOrderService orders, StockService stock,
              ExpenseRepository expenses, ProductRepository products, UserService users,
              CustomerService customers, Clock clock) {
         this.catalog = catalog;
         this.purchases = purchases;
         this.sales = sales;
+        this.orders = orders;
         this.stock = stock;
         this.expenses = expenses;
         this.products = products;
@@ -129,6 +131,35 @@ class DemoData implements ApplicationRunner {
         String top = catalog.search("printed top").getFirst().getCode();
         stock.adjust(top, BigDecimal.valueOf(3), false, "Stained in delivery");
         variants(today, categoryIds.get("Dresses"));
+        online(today);
+    }
+
+    /** One online order for each step. */
+    private void online(LocalDate today) {
+        String saree = catalog.search("tangail").getFirst().getCode();
+        String frock = catalog.search("kids frock").getFirst().getCode();
+        Object[][] made = {{"Nusrat Jahan", "01911000001", "Facebook", 12, OrderStatus.COMPLETED}, {"Farhana Akter", "01911000002", "Facebook", 10, OrderStatus.SENT},
+                {"Sadia Islam", "01911000003", "WhatsApp", 8, OrderStatus.RETURNED}, {"Tanvir Hasan", "01911000004", "Phone", 4, OrderStatus.DELIVERED},
+                {"Mitu Rahman", "01911000005", "Facebook", 1, OrderStatus.PACKED}, {"Rafiq Ahmed", "01911000006", "Instagram", 0, OrderStatus.NEW}};
+        for (Object[] m : made) {
+            OrderStatus goal = (OrderStatus) m[4];
+            boolean first = goal == OrderStatus.COMPLETED;
+            Sale sale = sales.create(today.minusDays((int) m[3]), new SaleService.Buyer(null, (String) m[0], (String) m[1]), null,
+                    first ? BigDecimal.valueOf(100) : null, "staff", List.of(first || goal == OrderStatus.SENT
+                            ? new Line(saree, BigDecimal.ONE, BigDecimal.valueOf(1100)) : new Line(frock, BigDecimal.ONE, BigDecimal.valueOf(480))),
+                    null, new SaleService.Delivery((String) m[2], "Demo road 2, Dhaka", BigDecimal.valueOf(80)));
+            for (OrderStatus next = OrderStatus.NEW.getNext(); next != null && sale.getStatus() != goal; next = next.getNext()) {
+                orders.move(sale.getId(), next, "Pathao", "DEMO-" + sale.getId());
+            }
+            if (sale.getSentOn() != null) {
+                sale.send(sale.getCourier(), sale.getTrackingNumber(), sale.getSaleDate());
+            }
+            if (first) {
+                orders.complete(sale.getId(), BigDecimal.valueOf(70));
+            } else if (goal == OrderStatus.RETURNED) {
+                orders.takeBack(sale.getId(), BigDecimal.valueOf(90));
+            }
+        }
     }
 
     private static String supplierOf(Item item) {

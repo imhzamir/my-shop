@@ -40,5 +40,6 @@ shop:
   urgent-cover-days: 7     # warn when stock lasts fewer days than this
   dead-stock-days: 60      # no sale for this long = slow stock
   late-due-days: 30        # remind about customer dues older than this
+  late-parcel-days: 7      # ask the courier about parcels sent longer ago than this
   staff-max-discount-percent: 10   # staff cannot sell a bill for less than its usual prices minus this
   low-margin-percent: 10   # warn when margin on the sale price is below this

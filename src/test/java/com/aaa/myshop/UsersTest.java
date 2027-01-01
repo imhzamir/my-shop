@@ -59,14 +59,14 @@ class UsersTest {
     @ValueSource(strings = {"/sales/1/cancel", "/purchases", "/purchases/1/cancel", "/products", "/products/DRESSES-GAUS-001/edit",
             "/categories", "/categories/1", "/categories/1/delete", "/adjustments", "/expenses", "/expenses/1/cancel",
             "/settings", "/suppliers", "/suppliers/1", "/batches/1/price", "/batches/1/cost", "/users", "/users/1", "/users/1/password", "/customers", "/customers/1", "/customers/1/old-dues",
-            "/customers/1/entries/1/cancel"})
+            "/customers/1/entries/1/cancel", "/online/1/complete", "/online/1/reopen", "/online/1/return"})
     void staffCannotPost(String url) throws Exception {
         mvc.perform(post(url).with(staff()).with(csrf())).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"/sales", "/sales/1", "/sales/new", "/sales/products?q=dress", "/sales/customers?q=a", "/products", "/products/DRESSES-GAUS-001",
-            "/products/DRESSES-GAUS-001/qr.svg", "/products/PANJ-ISLA-001", "/labels", "/labels?code=PANJ-ISLA-001", "/account", "/customers", "/customers/1"})
+            "/products/DRESSES-GAUS-001/qr.svg", "/products/PANJ-ISLA-001", "/labels", "/labels?code=PANJ-ISLA-001", "/account", "/customers", "/customers/1", "/online", "/online?status=SENT", "/sales?channel=ONLINE", "/sales/new?online=true"})
     void staffPagesShowNoCostOrProfit(String url) throws Exception {
         String html = mvc.perform(get(url).with(staff())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.toLowerCase()).doesNotContain("cost", "profit", "stock value", "/purchases", "/reports", "supplier", "islampur", "/price", "/cancel", "/old-dues");
@@ -201,7 +201,7 @@ class UsersTest {
 
     @Test
     void theSaleFormLooksThingsUp() throws Exception {
-        assertThat(page("/sales/new")).doesNotContain("<option value=\"", "data-product=");
+        assertThat(page("/sales/new")).doesNotContain("data-name=", "data-product=", "data-balance="); // neither products nor customers
         assertThat(page("/sales/products?q=")).doesNotContain("<option");
         String found = page("/sales/products?q=panj-isla-001-02");
         assertThat(found).contains("value=\"PANJ-ISLA-001\"", "data-code=\"PANJ-ISLA-001-02\"").doesNotContain("PANJ-ISLA-002", "data-cost");

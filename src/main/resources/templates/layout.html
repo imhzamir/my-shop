@@ -27,6 +27,7 @@
   <nav aria-label="Main">
     <th:block th:if="${admin}"><a th:replace="~{:: item('/', 'overview', 'Overview', ${path == '/'})}"></a></th:block>
     <a th:replace="~{:: item('/sales', 'sales', 'Sales', ${path.startsWith('/sales') and path != '/sales/new'})}"></a>
+    <a th:replace="~{:: item('/online', 'parcel', 'Online orders', ${path.startsWith('/online')})}"></a>
     <a th:replace="~{:: item('/customers', 'khata', 'Customers and dues', ${path.startsWith('/customers')})}"></a>
     <a th:replace="~{:: item('/products', 'products', 'Products', ${path.startsWith('/products')})}"></a>
     <th:block th:unless="${admin}"><a th:replace="~{:: item('/labels', 'labels', 'Labels', ${path.startsWith('/labels')})}"></a></th:block>

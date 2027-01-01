@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 public class Sale {
@@ -23,7 +25,7 @@ public class Sale {
     private BigDecimal discount;
     @Column(precision = 16, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
-    /** Paid at the counter. Later payments belong to the customer, not to one bill. */
+    /** Paid at the counter, or in advance for an online order. Later payments belong to the customer, not to one bill. */
     @Column(precision = 16, scale = 2)
     private BigDecimal paidAmount = BigDecimal.ZERO;
     @Column(precision = 16, scale = 2)
@@ -33,6 +35,28 @@ public class Sale {
     private String cancelledBy;
     private boolean voided;
     private LocalDateTime createdAt;
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 10)
+    private Channel channel = Channel.STORE;
+    /** Only for online orders, like everything below. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 10)
+    private OrderStatus status;
+    private String source;
+    private String address;
+    /** What the customer pays for delivery. It is not part of the total, which is for the goods. */
+    @Column(precision = 14, scale = 2)
+    private BigDecimal deliveryCharge = BigDecimal.ZERO;
+    private String courier;
+    private String trackingNumber;
+    private LocalDate sentOn;
+    /** What the courier took for this parcel; known once it is paid or returned. */
+    @Column(precision = 14, scale = 2)
+    private BigDecimal courierCost;
+    private LocalDate moneyReceivedOn;
+    private String moneyReceivedBy;
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL)
     @OrderBy("id")
     private List<SaleItem> items = new ArrayList<>();
@@ -61,8 +85,45 @@ public class Sale {
         if (customer != null) {
             this.customer = customer;
             this.customerName = customer.getName();
-            this.customerPhone = customer.getPhone();
+            if (!isOnline()) { // a parcel keeps the phone number given for it
+                this.customerPhone = customer.getPhone();
+            }
         }
+    }
+
+    void deliverTo(String source, String address, BigDecimal deliveryCharge) {
+        channel = Channel.ONLINE;
+        status = OrderStatus.NEW;
+        this.source = source;
+        this.address = address;
+        this.deliveryCharge = deliveryCharge;
+    }
+
+    void setStatus(OrderStatus status) { this.status = status; }
+
+    public void send(String courier, String trackingNumber, LocalDate day) {
+        this.courier = courier;
+        this.trackingNumber = trackingNumber;
+        sentOn = day;
+    }
+
+    void complete(BigDecimal courierCost, LocalDate day, String by) {
+        this.courierCost = courierCost;
+        moneyReceivedOn = day;
+        moneyReceivedBy = by;
+        status = OrderStatus.COMPLETED;
+    }
+
+    void reopen() {
+        courierCost = null;
+        moneyReceivedOn = null;
+        moneyReceivedBy = null;
+        status = OrderStatus.DELIVERED;
+    }
+
+    void returned(BigDecimal courierCost) {
+        this.courierCost = courierCost;
+        status = OrderStatus.RETURNED;
     }
 
     void markVoided(String by) {
@@ -70,8 +131,26 @@ public class Sale {
         voided = true;
     }
 
-    /** The part of this bill that went on credit. */
-    public BigDecimal getOnCredit() { return total.subtract(paidAmount); }
+    /** The part of this bill that went on credit. An online order has none: the courier brings its money. */
+    public BigDecimal getOnCredit() { return isOnline() ? BigDecimal.ZERO : total.subtract(paidAmount); }
+    /** Goods and delivery together: what the customer pays in all. */
+    public BigDecimal getBillTotal() { return total.add(deliveryCharge); }
+    /** What the courier still has to bring for an online order. */
+    public BigDecimal getToCollect() {
+        return !isOnline() || voided || status == OrderStatus.COMPLETED ? BigDecimal.ZERO : getBillTotal().subtract(paidAmount);
+    }
+    public boolean isOnline() { return channel == Channel.ONLINE; }
+    public Channel getChannel() { return channel; }
+    public OrderStatus getStatus() { return status; }
+    public String getSource() { return source; }
+    public String getAddress() { return address; }
+    public BigDecimal getDeliveryCharge() { return deliveryCharge; }
+    public String getCourier() { return courier; }
+    public String getTrackingNumber() { return trackingNumber; }
+    public LocalDate getSentOn() { return sentOn; }
+    public BigDecimal getCourierCost() { return courierCost; }
+    public LocalDate getMoneyReceivedOn() { return moneyReceivedOn; }
+    public String getMoneyReceivedBy() { return moneyReceivedBy; }
     public BigDecimal getPaidAmount() { return paidAmount; }
     public Customer getCustomer() { return customer; }
     public BigDecimal getSubtotal() { return total.add(discount); }

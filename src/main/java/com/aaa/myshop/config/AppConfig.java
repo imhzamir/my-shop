@@ -39,9 +39,9 @@ public class AppConfig {
                         .requestMatchers("/products/new").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/", "/sales", "/sales/new", "/sales/products", "/sales/customers", "/sales/{id}", "/products",
                                 "/products/{code}", "/products/{code}/qr.svg", "/labels", "/account",
-                                "/customers", "/customers/{id}")
+                                "/customers", "/customers/{id}", "/online")
                         .hasAnyRole("ADMIN", "STAFF")
-                        .requestMatchers(HttpMethod.POST, "/sales", "/labels/print", "/account", "/customers/{id}/payments")
+                        .requestMatchers(HttpMethod.POST, "/sales", "/labels/print", "/account", "/customers/{id}/payments", "/online/{id}/move")
                         .hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(f -> f.loginPage("/login").successHandler((request, response, login) -> {

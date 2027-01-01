@@ -20,7 +20,7 @@
       <tbody><tr th:each="e : ${expenses}" th:classappend="${e.voided ? 'voided' : ''}"><td th:text="${#temporals.format(e.expenseDate, 'd MMM yyyy')}"></td><td th:text="${e.type}"></td><td th:text="${e.note}"></td><td><span th:text="${e.enteredBy}"></span> <span class="tag" th:if="${e.voided}" th:text="|Cancelled${e.cancelledBy == null ? '' : ' by ' + e.cancelledBy}|"></span></td><td class="n" th:text="${@bdt.money(e.amount)}"></td>
         <td class="n"><form class="inline" th:unless="${e.voided}" method="post" th:action="@{/expenses/{id}/cancel(id=${e.id})}" data-confirm="Cancel this expense? It leaves the reports but stays in this list."><button class="link danger">Cancel</button></form></td></tr></tbody>
     </table></div>
-    <nav th:replace="~{parts :: pager(${expenses})}"></nav>
+    <nav th:replace="~{parts :: pager(${expenses}, null)}"></nav>
   </section>
 </main>
 </body>

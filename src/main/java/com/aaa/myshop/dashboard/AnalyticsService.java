@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AnalyticsService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    /** Delivery result of one online order. The courier's cost of a returned parcel counts, although its sale does not. */
+    private static final String DELIVERY = "case when status = 'COMPLETED' and not voided then delivery_charge else 0 end - coalesce(courier_cost, 0)";
     private final JdbcClient jdbc;
     private final ShopProperties shop;
     private final Clock clock;
@@ -27,10 +29,12 @@ public class AnalyticsService {
         this.clock = clock;
     }
 
-    /** Profit and loss for a period. stockLoss is damage and loss at cost, less any extra stock found. */
-    public record Result(long sales, BigDecimal revenue, BigDecimal cost, BigDecimal expenses, BigDecimal stockLoss) {
+    /** Profit and loss for a period. stockLoss is damage and loss at cost, less any extra stock found. delivery is what
+     *  customers paid for it less what couriers took; an online order adds to it once it is completed or returned. */
+    public record Result(long sales, BigDecimal revenue, BigDecimal cost, BigDecimal expenses, BigDecimal stockLoss,
+                         BigDecimal delivery) {
         public BigDecimal getGrossProfit() { return revenue.subtract(cost); }
-        public BigDecimal getNetProfit() { return getGrossProfit().subtract(expenses).subtract(stockLoss); }
+        public BigDecimal getNetProfit() { return getGrossProfit().subtract(expenses).subtract(stockLoss).add(delivery); }
         public BigDecimal getMargin() { return percent(getGrossProfit(), revenue); }
         public BigDecimal getAverageSale() {
             return sales == 0 ? BigDecimal.ZERO : revenue.divide(BigDecimal.valueOf(sales), 2, RoundingMode.HALF_UP);
@@ -84,10 +88,11 @@ public class AnalyticsService {
                                (select coalesce(sum(cost_total), 0) from sale where not voided and sale_date between :from and :to),
                                (select coalesce(sum(amount), 0) from expense where not voided and expense_date between :from and :to),
                                (select coalesce(-sum(amount), 0) from stock_movement
-                                 where type = 'ADJUSTMENT' and movement_date between :from and :to)""")
+                                 where type = 'ADJUSTMENT' and movement_date between :from and :to),
+                               (select coalesce(sum(%s), 0) from sale where channel = 'ONLINE' and sale_date between :from and :to)""".formatted(DELIVERY))
                 .param("from", p.from()).param("to", p.to())
                 .query((rs, n) -> new Result(rs.getLong(1), rs.getBigDecimal(2), rs.getBigDecimal(3),
-                        rs.getBigDecimal(4), rs.getBigDecimal(5)))
+                        rs.getBigDecimal(4), rs.getBigDecimal(5), rs.getBigDecimal(6)))
                 .single();
     }
 
@@ -104,7 +109,9 @@ public class AnalyticsService {
                             union all
                             select movement_date, 0, amount from stock_movement
                              where type = 'ADJUSTMENT' and movement_date between :from and :to
-                        ) t group by d""")
+                            union all
+                            select sale_date, 0, %s from sale where channel = 'ONLINE' and sale_date between :from and :to
+                        ) t group by d""".formatted(DELIVERY))
                 .param("from", p.from()).param("to", p.to())
                 .query((rs, n) -> new Day(rs.getObject(1, LocalDate.class), rs.getBigDecimal(2), rs.getBigDecimal(3)))
                 .list();
@@ -149,11 +156,12 @@ public class AnalyticsService {
                 .list();
     }
 
-    /** The product details that sales can be grouped by. */
+    /** What sales can be grouped by. */
     public enum Detail {
         CATEGORY("Category", "c.name"), TYPE("Type", "p.product_type"), DESIGN("Item", "p.design"), BRAND("Brand", "p.brand"), SIZE("Size", "p.size"),
         COLOR("Colour", "p.color"),
-        ORIGIN("Local or foreign", "case p.origin when 'LOCAL' then 'Local' when 'FOREIGN' then 'Foreign' end");
+        ORIGIN("Local or foreign", "case p.origin when 'LOCAL' then 'Local' when 'FOREIGN' then 'Foreign' end"),
+        CHANNEL("Store or online", "case s.channel when 'ONLINE' then 'Online' else 'Store' end");
 
         private final String label;
         private final String sql;

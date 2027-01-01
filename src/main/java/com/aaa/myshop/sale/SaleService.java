@@ -1,7 +1,7 @@
 package com.aaa.myshop.sale;
 
 import com.aaa.myshop.common.*;
-import com.aaa.myshop.customer.CustomerService;
+import com.aaa.myshop.customer.*;
 import com.aaa.myshop.product.*;
 import com.aaa.myshop.stock.*;
 import com.aaa.myshop.stock.StockService.*;
@@ -15,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class SaleService {
+    /** Where online orders come from. */
+    public static final List<String> SOURCES = List.of("Facebook", "WhatsApp", "Instagram", "Phone", "Other");
+
     private final SaleRepository sales;
     private final ProductRepository products;
     private final StockService stock;
@@ -34,6 +37,10 @@ public class SaleService {
     public record Buyer(Long customerId, String name, String phone) {
     }
 
+    /** What an online order needs besides a buyer. charge is what the customer pays for delivery; null for free. */
+    public record Delivery(String source, String address, BigDecimal charge) {
+    }
+
     /** A sale that is paid in full. */
     public Sale createPaid(LocalDate date, String customerName, String customerPhone, BigDecimal discount,
                            String soldBy, List<Line> lines) {
@@ -49,11 +56,30 @@ public class SaleService {
     /** maxDiscountPercent: how far the whole bill may go below the usual prices; null for no limit. */
     public Sale create(LocalDate date, Buyer buyer, BigDecimal discount, BigDecimal received, String soldBy,
                        List<Line> lines, Integer maxDiscountPercent) {
+        return create(date, buyer, discount, received, soldBy, lines, maxDiscountPercent, null);
+    }
+
+    /**
+     * delivery makes it an online order, null is a sale in the store. Then received is the advance, null for none, and
+     * the courier collects the rest, so it is not a due. maxDiscountPercent is about the goods, not the delivery.
+     */
+    public Sale create(LocalDate date, Buyer buyer, BigDecimal discount, BigDecimal received, String soldBy,
+                       List<Line> lines, Integer maxDiscountPercent, Delivery delivery) {
         LocalDate day = Check.notFuture(date, LocalDate.now(clock));
         BigDecimal off = discount == null ? BigDecimal.ZERO.setScale(2) : Check.notNegative(discount, "Discount", 2);
         if (received != null) {
-            Check.notNegative(received, "Cash received", 2);
+            Check.notNegative(received, delivery == null ? "Cash received" : "Advance paid", 2);
         }
+        Customer known = delivery == null || buyer.customerId() == null ? null : customers.get(buyer.customerId());
+        Buyer receiver = delivery == null ? buyer : receiver(buyer, known);
+        String address = delivery == null ? null : Check.required(
+                known != null && isBlank(delivery.address()) ? known.getAddress() : delivery.address(), "Address", 250);
+        String source = delivery == null ? null : Check.required(delivery.source(), "Where the order came from", 30);
+        if (source != null && !SOURCES.contains(source)) {
+            throw new BusinessException("Choose where the order came from.");
+        }
+        BigDecimal charge = delivery == null || delivery.charge() == null ? BigDecimal.ZERO.setScale(2)
+                : Check.notNegative(delivery.charge(), "Delivery charge", 2);
         Map<String, Product> locked = stock.lockForLines(lines);
 
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -69,6 +95,9 @@ public class SaleService {
         }
         if (off.compareTo(subtotal) > 0) {
             throw new BusinessException("The discount is more than the bill.");
+        }
+        if (delivery != null && received != null && received.compareTo(subtotal.subtract(off).add(charge)) > 0) {
+            throw new BusinessException("The advance is more than the bill.");
         }
         if (maxDiscountPercent != null) {
             BigDecimal usual = lines.stream().map(l -> l.quantity().multiply(stock.usualPrice(locked.get(l.code()), l.code())))
@@ -86,8 +115,8 @@ public class SaleService {
         lines.stream().sorted(Comparator.comparing(l -> StockService.Ref.of(l.code()).batch() == null))
                 .forEach(l -> taken.put(l.code(), stock.take(locked.get(l.code()), l.code(), l.quantity())));
 
-        Sale sale = new Sale(day, Check.optional(buyer.name(), "Customer name", 120),
-                Check.optional(buyer.phone(), "Phone", 30), off, soldBy, LocalDateTime.now(clock));
+        Sale sale = new Sale(day, Check.optional(receiver.name(), "Customer name", 120),
+                Check.optional(receiver.phone(), "Phone", 30), off, soldBy, LocalDateTime.now(clock));
         // Share the discount by running total, so the parts always add up to the exact discount.
         BigDecimal running = BigDecimal.ZERO;
         BigDecimal shared = BigDecimal.ZERO;
@@ -101,9 +130,14 @@ public class SaleService {
             shared = upTo;
             sale.add(new SaleItem(sale, product, line.quantity(), line.price(), net, taken.get(line.code())));
         }
-        BigDecimal paid = received == null ? sale.getTotal() : received.min(sale.getTotal()).setScale(2);
-        boolean onCredit = paid.compareTo(sale.getTotal()) < 0;
-        sale.settle(customers.forSale(buyer.customerId(), buyer.name(), buyer.phone(), onCredit), paid);
+        if (delivery != null) {
+            sale.deliverTo(source, address, charge);
+            sale.settle(known, received == null ? BigDecimal.ZERO.setScale(2) : received.setScale(2));
+        } else {
+            BigDecimal paid = received == null ? sale.getTotal() : received.min(sale.getTotal()).setScale(2);
+            boolean onCredit = paid.compareTo(sale.getTotal()) < 0;
+            sale.settle(customers.forSale(buyer.customerId(), buyer.name(), buyer.phone(), onCredit), paid);
+        }
         sales.save(sale);
         // One product can be on several lines, one per batch; each history row shows the stock after its own line.
         Map<Long, BigDecimal> balances = new HashMap<>();
@@ -132,6 +166,14 @@ public class SaleService {
         if (sale.isVoided()) {
             throw new BusinessException(sale.getNumber() + " is already cancelled.");
         }
+        if (sale.isOnline() && sale.getStatus() != OrderStatus.NEW && sale.getStatus() != OrderStatus.PACKED) {
+            throw new BusinessException(sale.getNumber() + " was already sent. Use Returned when the parcel is back.");
+        }
+        undo(sale);
+    }
+
+    /** Puts the goods of a locked sale back and takes it out of every report. */
+    void undo(Sale sale) {
         products.lockByIds(sale.getItems().stream().map(i -> i.getProduct().getId()).toList());
         LocalDate today = LocalDate.now(clock);
         for (SaleItem item : sale.getItems()) {
@@ -148,6 +190,17 @@ public class SaleService {
                     product.getStockQty(), numbers, sale.getNumber(), null);
         }
         sale.markVoided(CurrentUser.name());
+    }
+
+    /** A parcel needs a name and a phone number. What is not typed comes from the customer's account. */
+    private static Buyer receiver(Buyer buyer, Customer known) {
+        String phone = Check.phone(known != null && isBlank(buyer.phone()) ? known.getPhone() : buyer.phone());
+        return new Buyer(buyer.customerId(), Check.required(known == null ? buyer.name() : known.getName(), "Customer name", 120),
+                Check.required(phone, "Phone", 30));
+    }
+
+    private static boolean isBlank(String text) {
+        return text == null || text.isBlank();
     }
 
     private static BigDecimal amount(Line line) {

@@ -38,14 +38,18 @@ class SaleController {
     }
 
     @GetMapping
-    String list(@RequestParam(defaultValue = "0") int page, Model model) {
-        model.addAttribute("sales", sales.findAllByOrderByIdDesc(PageRequest.of(Math.max(page, 0), 25)));
+    String list(@RequestParam(defaultValue = "0") int page, @RequestParam(required = false) Channel channel, Model model) {
+        PageRequest wanted = PageRequest.of(Math.max(page, 0), 25);
+        model.addAttribute("sales", channel == null ? sales.findAllByOrderByIdDesc(wanted) : sales.findByChannelOrderByIdDesc(channel, wanted));
+        model.addAttribute("channel", channel);
+        model.addAttribute("channels", Channel.values());
         return "sales";
     }
 
     @GetMapping("/new")
-    String form(@RequestParam(required = false) Long customer, Model model) {
+    String form(@RequestParam(required = false) Long customer, @RequestParam(defaultValue = "false") boolean online, Model model) {
         TradeForm form = new TradeForm();
+        form.setOnline(online);
         form.setCustomerId(customer);
         return render(form, null, model);
     }
@@ -79,7 +83,8 @@ class SaleController {
             Sale s = service.create(form.getDate(),
                     new SaleService.Buyer(form.getCustomerId(), form.getParty(), form.getPhone()),
                     form.getDiscount(), form.getReceived(), request.getRemoteUser(), form.toLines(),
-                    admin ? null : shop.staffMaxDiscountPercent());
+                    admin ? null : shop.staffMaxDiscountPercent(),
+                    form.isOnline() ? new SaleService.Delivery(form.getSource(), form.getAddress(), form.getDeliveryCharge()) : null);
             flash.addFlashAttribute("message", s.getNumber() + " saved and stock updated.");
             return "redirect:/sales/" + s.getId();
         } catch (BusinessException e) {
@@ -91,6 +96,7 @@ class SaleController {
     String show(@PathVariable Long id, Model model) {
         Sale sale = service.bill(id);
         model.addAttribute("sale", sale);
+        model.addAttribute("steps", List.of(OrderStatus.NEW, OrderStatus.PACKED, OrderStatus.SENT, OrderStatus.DELIVERED, OrderStatus.COMPLETED));
         if (sale.getCustomer() != null) {
             model.addAttribute("balance", customers.balance(sale.getCustomer().getId()));
         }
@@ -111,6 +117,7 @@ class SaleController {
     private String render(TradeForm form, String error, Model model) {
         model.addAttribute("form", form);
         model.addAttribute("error", error);
+        model.addAttribute("sources", SaleService.SOURCES);
         // Only what the form already has on it; the rest is looked up.
         List<String> codes = form.toLines().stream().map(l -> StockService.Ref.of(l.code()).product()).toList();
         addProducts(codes.isEmpty() ? List.of() : products.findActiveByCodes(codes), model);

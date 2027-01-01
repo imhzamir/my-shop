@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-<nav th:fragment="pager(page)" class="pager" aria-label="Pages" th:if="${page.totalPages > 1}">
-  <a class="btn" th:if="${page.hasPrevious()}" th:href="@{''(page=${page.number - 1})}">Newer</a>
+<nav th:fragment="pager(page, channel)" class="pager" aria-label="Pages" th:if="${page.totalPages > 1}">
+  <a class="btn" th:if="${page.hasPrevious()}" th:href="@{''(page=${page.number - 1})} + ${channel == null ? '' : '&channel=' + channel.name()}">Newer</a>
   <span th:text="|Page ${page.number + 1} of ${page.totalPages}|"></span>
-  <a class="btn" th:if="${page.hasNext()}" th:href="@{''(page=${page.number + 1})}">Older</a>
+  <a class="btn" th:if="${page.hasNext()}" th:href="@{''(page=${page.number + 1})} + ${channel == null ? '' : '&channel=' + channel.name()}">Older</a>
 </nav>
 
 <div th:fragment="periods(action, anchor)" class="periods">
@@ -47,7 +47,7 @@
 <!-- Answers to what is typed or scanned on the sale form. -->
 <div th:fragment="found-products"><datalist th:replace="~{parts :: catalog(false)}"></datalist><ul th:replace="~{parts :: batches}"></ul></div>
 
-<datalist th:fragment="customers" id="customers"><option th:each="c : ${customers}" th:value="${c.label}" th:data-id="${c.id}" th:data-balance="${c.balance}"></option></datalist>
+<datalist th:fragment="customers" id="customers"><option th:each="c : ${customers}" th:value="${c.label}" th:data-id="${c.id}" th:data-balance="${c.balance}" th:data-phone="${c.phone}" th:data-address="${c.address}"></option></datalist>
 
 <section th:fragment="lines(priceLabel, buying)" class="card">
   <div class="scan">

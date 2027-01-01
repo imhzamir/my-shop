@@ -39,7 +39,7 @@ class PagesTest {
     @ValueSource(strings = {"/", "/?period=today", "/?period=7d", "/?period=90d", "/?period=year",
             "/?from=2001-01-01&to=2001-02-01", "/?from=1900-01-01&to=2100-01-01", "/reports", "/reports?period=year",
             "/products", "/products?q=DRESS", "/products?category=", "/products/new", "/products/DRESSES-GAUS-001",
-            "/products/DRESSES-GAUS-001/edit", "/products/DRESSES-GAUS-001/qr.svg", "/categories", "/sales", "/sales?page=2",
+            "/products/DRESSES-GAUS-001/edit", "/products/DRESSES-GAUS-001/qr.svg", "/categories", "/sales", "/sales?page=2", "/sales?channel=ONLINE", "/sales?channel=STORE&page=1", "/sales/new?online=true", "/online", "/online?status=NEW", "/reports?by=CHANNEL",
             "/sales/new", "/sales/1", "/purchases", "/purchases/1", "/purchases/new",
             "/purchases/new?code=DRESSES-GAUS-001&code=DRESSES-GAUS-002&qty=5&qty=6", "/adjustments", "/adjustments?code=DRESSES-GAUS-001",
             "/expenses", "/users", "/users/1", "/settings", "/suppliers", "/suppliers?q=islampur", "/suppliers/1", "/suppliers/2", "/suppliers/3", "/purchases/14", "/purchases/new?supplier=1", "/batches", "/batches?q=panjabi&origin=LOCAL&category=1", "/products/PANJ-ISLA-001", "/products/new?like=PANJ-ISLA-001",
@@ -152,6 +152,35 @@ class PagesTest {
         String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_PANT-ISLA-001", "1"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("<span>Blue</span>", "<span class=\"brand-name\">American Eagle</span>");
+    }
+
+    @Test
+    void anOnlineOrderGoesFromTheFormToItsMoney() throws Exception {
+        var admin = user("admin").roles("ADMIN");
+        var staff = user("staff").roles("STAFF");
+        // A missing address keeps what was typed.
+        mvc.perform(post("/sales").with(staff).with(csrf()).param("online", "true").param("party", "Buyer One").param("phone", "01911222333").param("source", "Facebook")
+                        .param("deliveryCharge", "80").param("lines[0].code", "DRESSES-GAUS-001").param("lines[0].quantity", "1").param("lines[0].price", "650"))
+                .andExpect(content().string(containsString("Address is required."))).andExpect(content().string(containsString("value=\"01911222333\"")));
+        String url = mvc.perform(post("/sales").with(staff).with(csrf()).param("online", "true").param("party", "Buyer One").param("phone", "01911222333").param("source", "Facebook")
+                        .param("address", "House 7, Mirpur").param("deliveryCharge", "80").param("received", "100").param("lines[0].code", "DRESSES-GAUS-001").param("lines[0].quantity", "1").param("lines[0].price", "650"))
+                .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+        String id = url.substring(url.lastIndexOf('/') + 1);
+        mvc.perform(get(url).with(staff)).andExpect(content().string(containsString("House 7, Mirpur"))).andExpect(content().string(containsString("To collect from the customer")))
+                .andExpect(content().string(containsString("৳630.00"))).andExpect(content().string(not(containsString("/complete")))).andExpect(content().string(not(containsString("profit"))));
+        String list = mvc.perform(get("/online").with(staff)).andExpect(content().string(containsString("Buyer One"))).andReturn().getResponse().getContentAsString();
+        assertThat(list).containsPattern("New [1-9]").containsPattern("Packed [1-9]").containsPattern("Sent [1-9]").containsPattern("Delivered [1-9]");
+        for (String to : new String[] {"PACKED", "SENT", "DELIVERED"}) {
+            mvc.perform(post("/online/" + id + "/move").with(staff).with(csrf()).param("to", to).param("courier", "Pathao")).andExpect(flash().attributeExists("message"));
+            mvc.perform(get(url).with(admin)).andExpect(status().isOk());
+        }
+        mvc.perform(post("/online/" + id + "/complete").with(admin).with(csrf())).andExpect(flash().attribute("error", "Courier cost is required."));
+        mvc.perform(post("/online/" + id + "/complete").with(admin).with(csrf()).param("courierCost", "60")).andExpect(flash().attributeExists("message"));
+        mvc.perform(get(url).with(admin)).andExpect(content().string(containsString("Paid in full"))).andExpect(content().string(containsString("৳20.00")));
+        mvc.perform(get("/online").with(staff)).andExpect(content().string(not(containsString("Buyer One"))));
+        mvc.perform(post("/online/" + id + "/return").with(admin).with(csrf()).param("courierCost", "90")).andExpect(flash().attributeExists("message"));
+        mvc.perform(get(url).with(admin)).andExpect(content().string(containsString("Returned, entered by admin")));
+        mvc.perform(post("/online/1/complete").with(admin).with(csrf()).param("courierCost", "1")).andExpect(status().isNotFound()); // a store sale
     }
 
     @Test

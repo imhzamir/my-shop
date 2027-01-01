@@ -10,7 +10,7 @@
       <tbody><tr th:each="p : ${purchases}" th:classappend="${p.voided ? 'voided' : ''}"><td><a th:href="@{/purchases/{id}(id=${p.id})}" th:text="${p.number}"></a> <span class="tag" th:if="${p.voided}">Cancelled</span></td>
         <td th:text="${#temporals.format(p.purchaseDate, 'd MMM yyyy')}"></td><td><a th:if="${p.supplierId}" th:href="@{/suppliers/{id}(id=${p.supplierId})}" th:text="${p.supplier}"></a><span th:unless="${p.supplierId}" th:text="${p.supplier}"></span></td><td th:text="${p.note}"></td><td class="n" th:text="${@bdt.money(p.total)}"></td></tr></tbody>
     </table></div>
-    <nav th:replace="~{parts :: pager(${purchases})}"></nav>
+    <nav th:replace="~{parts :: pager(${purchases}, null)}"></nav>
   </section>
 </main>
 </body>

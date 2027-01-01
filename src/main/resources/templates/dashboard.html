@@ -19,8 +19,11 @@
     <section class="card">
       <h2>Needs attention</h2>
       <p class="empty" th:if="${stock.active == 0}">Start by <a th:href="@{/categories}">adding a category</a> and <a th:href="@{/products}">your products</a>.</p>
-      <p class="empty" th:if="${stock.active > 0 and decisions.reorder.empty and decisions.slow.empty and decisions.lowMargin.empty and lateDues.empty}">Nothing needs your attention right now.</p>
+      <p class="empty" th:if="${stock.active > 0 and decisions.reorder.empty and decisions.slow.empty and decisions.lowMargin.empty and lateDues.empty and lateParcels.empty}">Nothing needs your attention right now.</p>
       <ul class="todo">
+        <li th:unless="${lateParcels.empty}" th:with="l=${lateParcels}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#parcel}"/></svg></span>
+          <div><b th:text="|${l.size()} ${l.size() == 1 ? 'parcel was' : 'parcels were'} sent more than ${shop.lateParcelDays} days ago|"></b><small th:replace="~{:: names(${l.![customerName]})}"></small></div>
+          <a th:href="@{/online(status='SENT')}">See them<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
         <li th:unless="${lateDues.empty}" th:with="l=${lateDues}"><span class="chip amber"><svg class="i"><use th:href="@{/icons.svg#f-khata}"/></svg></span>
           <div><b th:text="|${l.size()} ${l.size() == 1 ? 'customer has' : 'customers have'} owed you for ${shop.lateDueDays} days or more|"></b><small th:replace="~{:: names(${l.![name]})}"></small></div>
           <a th:href="@{/customers(due=true)}">See who<svg class="i"><use th:href="@{/icons.svg#chevron}"/></svg></a></li>
@@ -86,7 +89,7 @@
       <span class="muted" th:text="${revenueChange == null ? 'No earlier sales to compare' : (revenueChange.signum() >= 0 ? '▲ ' : '▼ ') + revenueChange.abs() + '% on the ' + (period.days == 1 ? 'day' : period.days + ' days') + ' before'}"></span></div>
     <div class="card tile"><span class="label">Gross profit</span><span class="value" th:text="${@bdt.money(r.grossProfit)}"></span><span class="muted" th:text="|${r.margin}% margin|"></span></div>
     <div class="card tile"><span class="label" th:text="${r.netProfit.signum() < 0 ? 'Net loss' : 'Net profit'}"></span><span class="value" th:classappend="${r.netProfit.signum() < 0 ? 'loss' : ''}" th:text="${@bdt.money(r.netProfit)}"></span>
-      <span class="muted" th:text="|after ${@bdt.money(r.expenses.add(r.stockLoss))} expenses and stock loss|"></span></div>
+      <span class="muted" th:text="|after ${@bdt.money(r.expenses.add(r.stockLoss))} expenses and stock loss${r.delivery.signum() == 0 ? '' : ', and ' + @bdt.money(r.delivery) + ' from delivery'}|"></span></div>
     <div class="card tile"><span class="label">Bills</span><span class="value" th:text="${r.sales}"></span><span class="muted" th:text="|${@bdt.money(r.averageSale)} on average|"></span></div>
   </section>
 
@@ -99,6 +102,21 @@
         <thead><tr><th th:text="${#strings.capitalize(per)}"></th><th class="n" th:text="${c}"></th></tr></thead>
         <tbody><tr th:each="p : ${trend}" th:with="v=${sales ? p.revenue : p.profit}" th:data-label="${p.label}" th:data-value="${v}"><td th:text="${p.label}"></td><td class="n" th:text="${@bdt.money(v)}"></td></tr></tbody>
       </table></div>
+    </section>
+  </div>
+
+  <div class="two" th:if="${!openOrders.empty or byChannel.![name].contains('Online')}">
+    <section class="card">
+      <h2>Store and online</h2>
+      <p class="empty" th:if="${byChannel.empty}">No sales in this period.</p>
+      <div class="scroll" th:unless="${byChannel.empty}"><table>
+        <thead><tr><th>Sold in</th><th class="n">Sales</th><th class="n">Gross profit</th><th class="n">Margin</th></tr></thead>
+        <tbody><tr th:each="x : ${byChannel}"><td th:text="${x.name}"></td><td class="n" th:text="${@bdt.money(x.revenue)}"></td><td class="n" th:text="${@bdt.money(x.profit)}"></td><td class="n" th:text="|${x.margin}%|"></td></tr></tbody></table></div>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Open online orders</h2><a th:href="@{/online}">See all</a></div>
+      <p class="empty" th:if="${openOrders.empty}">No open orders right now.</p>
+      <p th:unless="${openOrders.empty}"><strong th:text="|${openOrders.size()} ${openOrders.size() == 1 ? 'order' : 'orders'}|"></strong>, <span th:text="${@bdt.money(toCollect)}"></span> still to collect.</p>
     </section>
   </div>
 

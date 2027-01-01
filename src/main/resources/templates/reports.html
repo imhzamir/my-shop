@@ -13,9 +13,11 @@
         <tr class="sum"><td>Gross profit</td><td class="n" th:text="${@bdt.money(r.grossProfit)}"></td></tr>
         <tr><td>Expenses</td><td class="n" th:text="${@bdt.money(r.expenses.negate())}"></td></tr>
         <tr><td>Stock damaged, lost or found</td><td class="n" th:text="${@bdt.money(r.stockLoss.negate())}"></td></tr>
+        <tr th:unless="${r.delivery.signum() == 0}"><td>Delivery charges less courier costs</td><td class="n" th:text="${@bdt.money(r.delivery)}"></td></tr>
         <tr class="sum"><td th:text="${r.netProfit.signum() < 0 ? 'Net loss' : 'Net profit'}"></td><td class="n" th:text="${@bdt.money(r.netProfit)}"></td></tr>
       </tbody></table>
       <p class="muted" th:text="|Sales with a due count on the day of the sale. In this period ${@bdt.money(dues.given)} was left as due and ${@bdt.money(dues.collected)} was collected from customers.|"></p>
+      <p class="muted" th:if="${anyOnline}">Online orders count on the day of the order, and their delivery once the money is received. A returned parcel leaves the sales, but its courier cost stays.</p>
     </section>
     <section class="card">
       <h2 th:text="|By ${by.label.toLowerCase()}|"></h2>
