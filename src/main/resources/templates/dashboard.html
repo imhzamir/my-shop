@@ -118,11 +118,11 @@
     <section class="card">
       <div class="head"><h2>Profit by category</h2><a th:href="@{/reports(period=${period.key == 'custom' ? null : period.key},from=${period.key == 'custom' ? period.from : null},to=${period.key == 'custom' ? period.to : null})}">See all</a></div>
       <p class="empty" th:if="${byCategory.empty}">No sales in this period.</p>
-      <ol class="bars" th:unless="${byCategory.empty}" th:with="max=${byCategory[0].profit.signum() > 0 ? byCategory[0].profit : 1}">
+      <ol class="bars" th:unless="${byCategory.empty}" th:with="last=${byCategory[byCategory.size() > 5 ? 4 : byCategory.size() - 1].profit.abs()}, max=${byCategory[0].profit.abs().max(last).max(1)}">
         <li th:each="p, i : ${byCategory}" th:if="${i.count <= 5}">
           <span th:text="${p.name}"></span>
           <span class="n" th:text="${@bdt.money(p.profit)}"></span>
-          <span class="track"><span th:style="|width:${p.profit.signum() > 0 ? p.profit.doubleValue() / max.doubleValue() * 100 : 0}%|"></span></span>
+          <span class="track"><span th:classappend="${p.profit.signum() < 0 ? 'neg' : ''}" th:style="|width:${p.profit.abs().doubleValue() / max.doubleValue() * 100}%|"></span></span>
           <span class="muted" th:text="|${@bdt.money(p.revenue)} sales, ${p.margin}% margin|"></span>
         </li>
       </ol>

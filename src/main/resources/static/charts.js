@@ -36,11 +36,11 @@ document.querySelectorAll('[data-chart]').forEach(box => {
     let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="group" aria-label="${name}">`;
     for (let i = 0, n = Math.round((max - min) / step); i <= n; i++) {
       const v = min + i * step;
-      s += `<line class="${Math.abs(v) < step / 1e6 ? 'zero' : 'grid'}" x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${short(+v.toFixed(2))}</text>`;
+      s += `<line class="${Math.abs(v) < step / 1e6 ? 'zero' : 'grid'}" x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}"/><text${v <= -step / 1e6 ? ' class="neg"' : ''} x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${short(+v.toFixed(2))}</text>`;
     }
     rows.forEach((r, i) => {
       const mid = left + band * (i + .5);
-      if (r.v) s += `<path class="bar" d="${column(mid - w / 2, w, y(0), y(r.v))}"/>`;
+      if (r.v) s += `<path class="bar${r.v < 0 ? ' neg' : ''}" d="${column(mid - w / 2, w, y(0), y(r.v))}"/>`;
       if (i % every === 0) s += `<text x="${mid}" y="${H - 8}" text-anchor="middle">${r.label.replace('Week of ', '')}</text>`;
       s += `<rect class="hit" tabindex="0" data-i="${i}" x="${left + band * i}" y="${top}" width="${band}" height="${H - top - bottom}" role="img" aria-label="${r.label}: ${name} ${taka(r.v)}"/>`;
     });

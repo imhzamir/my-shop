@@ -44,6 +44,31 @@ if (labels) document.fonts.ready.then(() => {
   show();
 });
 
+// Every negative amount is red, wherever it stands: -৳500.00, -12%, ▼ 8%, and -3 in a number column. New text is checked as it appears.
+function redden(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), texts = [];
+  if (root.nodeType === Node.TEXT_NODE) texts.push(root);
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const text of texts) {
+    const box = text.parentElement;
+    if (!/[-▼]/.test(text.data) || !box || box.closest('.neg, svg, script, style, select, datalist, textarea')) continue;
+    const parts = text.data.split(box.closest('.n, .value') ? /((?<![^\s(])-৳?\d[\d,.]*%?)/ : /((?<![^\s(])(?:-৳\d[\d,]*(?:\.\d+)?|-\d[\d,.]*%|▼ [\d.]+%))/);
+    if (parts.length === 1) continue;
+    text.replaceWith(...parts.map((part, i) => {
+      if (i % 2 === 0) return part;
+      const red = document.createElement('span');
+      red.className = 'neg';
+      red.textContent = part;
+      return red;
+    }));
+  }
+}
+if (!labels) {
+  redden(document.body);
+  new MutationObserver(changes => changes.forEach(c => c.type === 'characterData' ? redden(c.target) : c.addedNodes.forEach(redden)))
+    .observe(document.body, { childList: true, characterData: true, subtree: true });
+}
+
 document.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => print()));
 
 // Ask before destructive actions, and stop a double click from saving twice.
@@ -242,6 +267,7 @@ function startTrade(form) {
         r.profit.name = `lines[${i}].profitPercent`;
         if (!r.typed) r.sale.value = r.price.value === '' ? '' : salePrice(r.cost, r.profit.value).toFixed(2);
         else if (r.sale.value !== '' && r.cost > 0) r.profit.value = +((r.sale.value / r.cost - 1) * 100).toFixed(2);
+        r.profit.classList.toggle('neg', r.profit.value < 0);
         r.tr.querySelector('.cost-note').textContent = `${fmtQty(r.product.stock)} ${r.product.unit} in stock${r.price.value === '' ? '' : `, cost price ${taka(r.cost)}`}`;
       }
       const amount = Math.round(r.qty.value * r.price.value * 100 + 1e-6) / 100;
