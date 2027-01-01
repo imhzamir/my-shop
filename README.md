@@ -82,7 +82,8 @@ The limits behind the dashboard suggestions (`restock-days`, `dead-stock-days`, 
 - **Suppliers** keeps each wholesaler's contact details, purchases, prices over time and the profit from their goods. A new
   name typed on a purchase is added by itself; "Opening stock" is not a supplier.
 - **Print labels per batch.** Scanning one sells from exactly that purchase. Selling by product code or name takes the
-  oldest batch first. The cost is on the label only as a secret code.
+  oldest batch first. The cost is on the label only as a secret code, in letters and in the QR code (`PANJ-001-02 NPQBQD`).
+  Scanning ignores it, so labels from before it was in the QR code work too.
 - **Batches** lists what is still on the shelf, longest in the shop first. A product's page shows what each batch earned.
 - Stock from before batches existed is batch 01, at its average cost.
 - **Quantities are whole numbers everywhere.** To sell part of a kilo, use a smaller unit such as `g` and set the

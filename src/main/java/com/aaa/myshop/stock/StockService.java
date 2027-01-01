@@ -1,6 +1,7 @@
 package com.aaa.myshop.stock;
 
 import com.aaa.myshop.common.*;
+import com.aaa.myshop.pricing.SecretCode;
 import com.aaa.myshop.product.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -47,10 +48,10 @@ public class StockService {
         }
     }
 
-    /** A code taken apart: PANJ-001 is a product, PANJ-001-02 is its batch 2. */
+    /** A typed or scanned code taken apart: PANJ-001 is a product, PANJ-001-02 is its batch 2. */
     public record Ref(String product, Integer batch) {
         public static Ref of(String code) {
-            String text = code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
+            String text = code == null ? "" : SecretCode.cutFrom(code).toUpperCase(Locale.ROOT);
             Matcher m = BATCH_CODE.matcher(text);
             return m.matches() ? new Ref(m.group(1), Integer.valueOf(m.group(2))) : new Ref(text, null);
         }

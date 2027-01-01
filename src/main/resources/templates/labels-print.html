@@ -8,6 +8,13 @@
 </head>
 <body class="labels-page">
 <p class="no-print toolbar"><button type="button" class="btn primary" data-print>Print</button> <span th:text="|${labels.size} labels. Print at 100% scale so the QR codes keep their size.|"></span></p>
+<div class="no-print fonts"><b>Text size</b>
+  <span data-font="name" data-min="5" data-max="10" role="group" aria-label="Name size">Name <button type="button" class="btn" aria-label="Smaller name">−</button><output>…</output><button type="button" class="btn" aria-label="Larger name">+</button></span>
+  <span data-font="price" data-min="8" data-max="20" role="group" aria-label="Price size">Price <button type="button" class="btn" aria-label="Smaller price">−</button><output>…</output><button type="button" class="btn" aria-label="Larger price">+</button></span>
+  <span data-font="code" data-min="6" data-max="14" role="group" aria-label="Product code size">Product code <button type="button" class="btn" aria-label="Smaller product code">−</button><output>…</output><button type="button" class="btn" aria-label="Larger product code">+</button></span>
+  <span data-font="secret" data-min="5" data-max="12" role="group" aria-label="Price code size">Price code <button type="button" class="btn" aria-label="Smaller price code">−</button><output>…</output><button type="button" class="btn" aria-label="Larger price code">+</button></span>
+  <button type="button" class="btn" id="fonts-reset">Normal sizes</button>
+  <small>Text too big for a label is made just small enough to fit. The sizes are remembered on this computer.</small></div>
 <div class="labels" th:classappend="${roll ? 'roll' : 'sheet'}">
   <div class="label-tag" th:each="l : ${labels}">
     <div class="top"><span class="shop" th:text="${shopName}"></span><span class="secret" th:unless="${l.secret.isEmpty()}" th:text="${l.secret}"></span></div>

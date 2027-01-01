@@ -107,6 +107,7 @@ class PagesTest {
         String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_DRESSES-001", "3"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html.split("class=\"label-tag\"", -1)).hasSize(4);
+        assertThat(html).contains("data-font=\"name\"", "data-font=\"price\"", "data-font=\"code\"", "data-font=\"secret\"");
     }
 
     @Test
@@ -194,7 +195,20 @@ class PagesTest {
 
     @Test
     void qrCodeScansBackToTheProductCode() throws Exception {
-        String svg = new QrCode().svg("DRESSES-001");
+        assertThat(scan(new QrCode().svg("RICE-001"))).isEqualTo("RICE-001");
+    }
+
+    @Test
+    void labelQrCodeHoldsTheProductCodeAndThePriceCode() throws Exception {
+        for (String code : new String[] {"PANJ-001-02", "PANJ-001"}) {
+            String html = mvc.perform(post("/labels/print").with(user("admin").roles("ADMIN")).with(csrf()).param("copies_" + code, "1"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            String svg = html.substring(html.indexOf("<svg"), html.indexOf("</svg>"));
+            assertThat(scan(svg)).isEqualTo(code.equals("PANJ-001") ? code : code + " NPQBQD"); // a product's own label has no cost
+        }
+    }
+
+    private static String scan(String svg) throws Exception {
         Matcher box = Pattern.compile("viewBox=\"0 0 (\\d+)").matcher(svg);
         assertThat(box.find()).isTrue();
         int scale = 8;
@@ -207,8 +221,7 @@ class PagesTest {
                 pixels[(Integer.parseInt(m.group(2)) * scale + i / scale) * size + Integer.parseInt(m.group(1)) * scale + i % scale] = 0;
             }
         }
-        Result result = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size, size, pixels))));
-        assertThat(result.getText()).isEqualTo("DRESSES-001");
+        return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(size, size, pixels)))).getText();
     }
 
     @Test

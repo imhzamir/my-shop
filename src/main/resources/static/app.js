@@ -1,10 +1,48 @@
 'use strict';
 const taka = n => (n < 0 ? '-৳' : '৳') + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// Labels: a product code or price too wide for its label gets just small enough to fit.
-document.fonts.ready.then(() => document.querySelectorAll('.label-tag :is(.lcode, .price)').forEach(text => {
-  if (text.scrollWidth > text.clientWidth) text.style.fontSize = `${parseFloat(getComputedStyle(text).fontSize) * .98 * text.clientWidth / text.scrollWidth}px`;
-}));
+// Labels: text sizes chosen on the preview, kept on this computer. Text that would not fit its label gets just small enough.
+const labels = document.querySelector('.labels');
+if (labels) document.fonts.ready.then(() => {
+  const tags = [...labels.querySelectorAll('.label-tag')], oneLine = [...labels.querySelectorAll('.lcode, .price')];
+  // Measures all labels first and changes them afterwards, so 1000 labels stay quick.
+  function fit() {
+    oneLine.forEach(text => text.style.removeProperty('--w'));
+    tags.forEach(tag => tag.style.removeProperty('--fit'));
+    oneLine.map(text => text.clientWidth / text.scrollWidth).forEach((w, i) => { if (w < 1) oneLine[i].style.setProperty('--w', w * .98); });
+    let high = tags;
+    for (let size = .95; size > .4 && high.length; size -= .05) {
+      high = high.filter(tag => tag.querySelector('.info').offsetHeight > tag.querySelector('.lcode').offsetTop - tag.querySelector('.top').offsetTop - tag.querySelector('.top').offsetHeight);
+      high.forEach(tag => tag.style.setProperty('--fit', size));
+    }
+  }
+  const inputs = [...document.querySelectorAll('[data-font]')], normal = {}, sizes = {};
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('label-fonts')) || {}; } catch { /* storage is off or broken: use the normal sizes */ }
+  const clamp = (box, size) => Math.min(box.dataset.max, Math.max(box.dataset.min, size));
+  function show() {
+    for (const box of inputs) {
+      const name = box.dataset.font, [less, more] = box.querySelectorAll('button');
+      labels.style.setProperty(`--${name}`, `${sizes[name]}pt`);
+      box.querySelector('output').textContent = `${sizes[name]} pt`;
+      less.disabled = sizes[name] <= box.dataset.min;
+      more.disabled = sizes[name] >= box.dataset.max;
+    }
+    fit();
+  }
+  function change() {
+    show();
+    try { localStorage.setItem('label-fonts', JSON.stringify(sizes)); } catch { /* the sizes still hold for this page */ }
+  }
+  for (const box of inputs) {
+    const name = box.dataset.font;
+    normal[name] = parseFloat(getComputedStyle(labels).getPropertyValue(`--${name}`));
+    sizes[name] = clamp(box, Number(saved[name]) || normal[name]);
+    box.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { sizes[name] = clamp(box, sizes[name] + (i ? .5 : -.5)); change(); }));
+  }
+  document.getElementById('fonts-reset').addEventListener('click', () => { Object.assign(sizes, normal); change(); });
+  show();
+});
 
 document.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => print()));
 
@@ -245,7 +283,8 @@ function startTrade(form) {
   // Scans are handled one after another, and the box is emptied at once, so a fast second scan is never mixed into the first.
   let scans = Promise.resolve(), waiting = 0;
   function submitScan() {
-    const text = scan.value.trim();
+    // The QR code of a label holds the price code too: PANJ-001-02 NPQBQD. Same pattern as SecretCode.
+    const text = scan.value.trim().replace(/^(\S+-\d{3,}-\d{2,9})\s+[QMXRAKNTHYPBDZ]+$/i, '$1');
     scan.focus();
     if (!text) return;
     scan.value = '';

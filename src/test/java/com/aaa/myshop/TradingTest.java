@@ -103,6 +103,19 @@ class TradingTest {
     }
 
     @Test
+    void thePriceCodeOfAScannedLabelIsIgnored() {
+        buy(today, line(a, "5", "60"));
+        buy(today, line(a + "-01 NPQBQD", "5", "70")); // buying by an old label: the same item again
+        sell(today, "0", line(a + "-02 KPQBD", "1", "80"));
+        stock.adjust(a.toLowerCase() + "-02  npqbqd", d("1"), false, "Damaged");
+        assertThat(jdbc.queryForList("select stock_qty from batch order by batch_no", BigDecimal.class))
+                .usingElementComparator(BigDecimal::compareTo).containsExactly(d("5"), d("3"));
+        assertThat(catalog.find(a + "-02 KPQBD", 5)).extracting(Product::getCode).containsExactly(a);
+        assertThat(CatalogService.matches("RICE-001-02 KPQBD", "Miniket RICE-001-02")).isTrue();
+        assertThat(CatalogService.matches("miniket pan", "Miniket RICE-001-02")).isFalse(); // ordinary words still count
+    }
+
+    @Test
     void codesWithFiveDigitsFromBeforeStillWork() {
         jdbc.update("update product set code = 'RICE-00001' where code = ?", a);
         jdbc.update("update product set code = 'RICE-1971-00002' where code = ?", b);

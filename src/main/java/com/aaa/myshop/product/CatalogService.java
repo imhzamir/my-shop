@@ -1,7 +1,7 @@
 package com.aaa.myshop.product;
 
 import com.aaa.myshop.common.*;
-import com.aaa.myshop.pricing.PricingService;
+import com.aaa.myshop.pricing.*;
 import com.aaa.myshop.supplier.*;
 import java.math.BigDecimal;
 import java.util.*;
@@ -168,7 +168,7 @@ public class CatalogService {
     /** True if every typed word appears somewhere, so "panjabi 42" finds "Cotton panjabi, White, 42". */
     public static boolean matches(String typed, String text) {
         String all = text.toLowerCase(Locale.ROOT);
-        return Arrays.stream(typed.strip().toLowerCase(Locale.ROOT).split("\\s+")).allMatch(all::contains);
+        return Arrays.stream(SecretCode.cutFrom(typed).toLowerCase(Locale.ROOT).split("\\s+")).allMatch(all::contains);
     }
 
     @Transactional(readOnly = true)
@@ -179,7 +179,7 @@ public class CatalogService {
     /** Active products for a typed name or a scanned code, also one of a batch. An exact match comes first. */
     @Transactional(readOnly = true)
     public List<Product> find(String typed, int limit) {
-        String text = typed.strip().toLowerCase(Locale.ROOT).replaceFirst("^(.+-\\d{3,})-(\\d{2}|[1-9]\\d{2,8})$", "$1");
+        String text = SecretCode.cutFrom(typed).toLowerCase(Locale.ROOT).replaceFirst("^(.+-\\d{3,})-(\\d{2}|[1-9]\\d{2,8})$", "$1");
         if (text.isEmpty()) {
             return List.of();
         }

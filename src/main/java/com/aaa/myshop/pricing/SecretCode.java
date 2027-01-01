@@ -2,6 +2,7 @@ package com.aaa.myshop.pricing;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.regex.Pattern;
 
 /**
  * Writes a cost price in letters for the label. Each digit has its letter; P, B, D and Z are fillers without meaning.
@@ -10,7 +11,17 @@ import java.math.RoundingMode;
 public final class SecretCode {
     public static final String LETTERS = "QMXRAKNTHY"; // for 0 to 9
 
+    /** What the QR code of a batch label holds: the batch code, a space and the price code. app.js has the same pattern. */
+    private static final Pattern SCANNED = Pattern.compile("(\\S+-\\d{3,}-\\d{2,9})\\s+[" + LETTERS + "PBDZ]+", Pattern.CASE_INSENSITIVE);
+
     private SecretCode() {
+    }
+
+    /** Scanned text without the price code; any other text comes back as it is, only stripped. */
+    public static String cutFrom(String scanned) {
+        String text = scanned.strip();
+        var m = SCANNED.matcher(text);
+        return m.matches() ? m.group(1) : text;
     }
 
     /** Empty when there is no cost to show. Paisa are rounded to the nearest taka. */

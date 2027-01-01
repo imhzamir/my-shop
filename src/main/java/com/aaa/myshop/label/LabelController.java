@@ -102,7 +102,9 @@ class LabelController {
             return new Label(product, product.getCode(), product.getSalePrice(), "", qr.svg(product.getCode()));
         }
         Batch batch = batches.find(ref.product(), ref.batch()).orElseThrow(() -> new NotFoundException("Batch"));
-        return new Label(batch.getProduct(), batch.getCode(), batch.getPrice(), batch.getSecretCode(), qr.svg(batch.getCode()));
+        String secret = batch.getSecretCode();
+        return new Label(batch.getProduct(), batch.getCode(), batch.getPrice(), secret,
+                qr.svg(secret.isEmpty() ? batch.getCode() : batch.getCode() + " " + secret));
     }
 
     @GetMapping("/products/{code}/qr.svg")
